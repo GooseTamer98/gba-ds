@@ -82,13 +82,20 @@ mkdir -p "$OUT/libs"
 for f in third_party/libwebp/src/dec/*.c third_party/libwebp/src/dsp/*.c third_party/libwebp/src/utils/*.c third_party/rzstd/src/*.c; do
 	"$CC" $CF -Ithird_party/libwebp -Ithird_party/rzstd/include -w -c "$f" -o "$OUT/libs/$(echo "$f" | tr / _).o" 2>> "$OUT/libs.log" || echo "lib FAIL $f"
 done
+# mGBA's bundled zlib (.zip ROMs, states), compiled straight in
+Z="$DEPS/mgba/src/third-party/zlib"
+for f in adler32 compress crc32 deflate gzclose gzlib gzread gzwrite infback inffast inflate inftrees trees uncompr zutil; do
+	"$CC" $CF -I"$Z" -w -c "$Z/$f.c" -o "$OUT/libs/zlib_$f.o" 2>> "$OUT/libs.log" || echo "zlib FAIL $f"
+done
+# the POSIX calls newlib lacks (src/n3ds_compat.c)
+"$CC" $CF -w -c src/n3ds_compat.c -o "$OUT/libs/n3ds_compat.o" 2>> "$OUT/libs.log" || { echo "compat FAIL"; head -20 "$OUT/libs.log"; }
 if [ "$appfail" = 0 ]; then
 	APPOBJ=""
 	for f in main config i18n i18n_data font ui library mapper hotkeys folderpick game paths image brand_data bezel bezel_logo \
 	         cheats esinteg textfont pixfont fonts_data ra http sha256 widedl update clocks upscale upscale_shaders; do APPOBJ="$APPOBJ $OUT/$f.o"; done
 	MODOBJ=$(ls "$OUT"/{workers,twins,toggle,second,hud,rgba,emu,patch,mapcap,profiles,logo_masks,climb,logo}.o)
 	if "$CC" -specs=3dsx.specs -march=armv6k -mtune=mpcore -mfloat-abi=hard -o "$OUT/gba-ds.elf" $APPOBJ $MODOBJ "$OUT"/libs/*.o \
-		"$DEPS/mgba/build-3ds/libmgba.a" $(find "$DEPS/mgba/build-3ds" -name libz.a | head -1) -L"$PREFIX/lib" -L"$DEVKITPRO/libctru/lib" -lSDL2main -lSDL2 -lctru -lm > "$OUT/link.log" 2>&1; then
+		"$DEPS/mgba/build-3ds/libmgba.a" -L"$PREFIX/lib" -L"$DEVKITPRO/libctru/lib" -lSDL2main -lSDL2 -lctru -lm > "$OUT/link.log" 2>&1; then
 		echo "link ok"
 		3dsxtool "$OUT/gba-ds.elf" "$OUT/gba-ds.3dsx" && echo "3dsx: $(ls -l "$OUT/gba-ds.3dsx")"
 	else
