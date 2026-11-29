@@ -264,6 +264,11 @@ int main(int argc, char** argv) {
 	/* the interface's language (Settings > System > Language): before anything is drawn */
 	i18n_init(cfg.language);
 
+#ifdef __3DS__
+	/* whatever gba-ds.cfg holds: these two decide whether the game is smooth on the ARM11 (rewind's states don't fit the heap) */
+	cfg.rewind = false;
+	cfg.frameBuffer = true;
+#endif
 	if (!ui_init(&cfg, true)) return 1;
 	ui_language_changed(); /* (the fonts the language's script needs) */
 	ui_accent(cfg.accent);

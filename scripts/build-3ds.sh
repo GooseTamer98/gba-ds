@@ -44,6 +44,44 @@ make -C "$DEPS/mgba/build-3ds" -j"$(nproc)" mgba zlibstatic > "$OUT/mgba.log" 2>
 # SDL2 with the N3DS backend (SDL 2.28 and later)
 if [ ! -f "$PREFIX/lib/libSDL2.a" ]; then
 	[ -d "$DEPS/SDL2" ] || git clone -q --depth 1 -b "$SDL_BRANCH" https://github.com/libsdl-org/SDL.git "$DEPS/SDL2"
+	# SDL's 3DS present copies the picture pixel by pixel into the rotated screen memory (each write a cache miss: ~173,000 of
+	# them a frame for the two screens); copy it in 8x8 blocks instead, so every cache line is written whole
+	python3 - "$DEPS/SDL2/src/video/n3ds/SDL_n3dsframebuffer.c" <<'PY'
+import re, sys
+p = sys.argv[1]
+s = open(p).read()
+new = r'''CopyFramebuffertoN3DS(u32 *dest, const Dimensions dest_dim, const u32 *source, const Dimensions source_dim)
+{
+    int rows = SDL_min(dest_dim.width, source_dim.height);
+    int cols = SDL_min(dest_dim.height, source_dim.width);
+    const int dw = dest_dim.width, sw = source_dim.width;
+    int y0 = 0;
+    for (; y0 + 8 <= rows; y0 += 8) {
+        const u32 *s = source + y0 * sw;
+        u32 *d = dest + (dw - 1 - y0 - 7);
+        for (int x = 0; x < cols; ++x) {
+            u32 *o = d + dw * x;
+            o[7] = s[x];
+            o[6] = s[x + sw];
+            o[5] = s[x + 2 * sw];
+            o[4] = s[x + 3 * sw];
+            o[3] = s[x + 4 * sw];
+            o[2] = s[x + 5 * sw];
+            o[1] = s[x + 6 * sw];
+            o[0] = s[x + 7 * sw];
+        }
+    }
+    for (int y = y0; y < rows; ++y) {
+        for (int x = 0; x < cols; ++x) {
+            dest[dw - y - 1 + dw * x] = source[x + y * sw];
+        }
+    }
+}
+'''
+s2, n = re.subn(r"CopyFramebuffertoN3DS\(u32 \*dest, const Dimensions dest_dim, const u32 \*source, const Dimensions source_dim\)\n\{.*?\n\}\n", lambda m: new, s, count=1, flags=re.S)
+assert n == 1, "SDL's CopyFramebuffertoN3DS not found"
+open(p, "w").write(s2)
+PY
 	cmake -S "$DEPS/SDL2" -B "$DEPS/SDL2/build-3ds" -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" \
 		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PREFIX" -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST=OFF
 	make -C "$DEPS/SDL2/build-3ds" -j"$(nproc)" install
@@ -107,7 +145,7 @@ if [ "$appfail" = 0 ]; then
 	for f in main config i18n i18n_data font ui library mapper hotkeys folderpick game paths image brand_data bezel bezel_logo \
 	         cheats esinteg textfont pixfont fonts_data ra http sha256 widedl update clocks upscale upscale_shaders; do APPOBJ="$APPOBJ $OUT/$f.o"; done
 	MODOBJ=$(ls "$OUT"/{workers,twins,toggle,second,hud,rgba,emu,patch,mapcap,profiles,logo_masks,climb,logo}.o)
-	if "$CC" -specs=3dsx.specs -march=armv6k -mtune=mpcore -mfloat-abi=hard -o "$OUT/gba-ds.elf" $APPOBJ $MODOBJ "$OUT"/libs/*.o \
+	if "$CC" -specs=3dsx.specs -Wl,--wrap=pthread_create -march=armv6k -mtune=mpcore -mfloat-abi=hard -o "$OUT/gba-ds.elf" $APPOBJ $MODOBJ "$OUT"/libs/*.o \
 		"$DEPS/mgba/build-3ds/libmgba.a" -L"$PREFIX/lib" -L"$DEVKITPRO/libctru/lib" -lSDL2main -lSDL2 -lctru -lm > "$OUT/link.log" 2>&1; then
 		echo "link ok"
 		3dsxtool "$OUT/gba-ds.elf" "$OUT/gba-ds.3dsx" && echo "3dsx: $(ls -l "$OUT/gba-ds.3dsx")"

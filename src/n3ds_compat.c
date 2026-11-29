@@ -1,6 +1,8 @@
 /* Nintendo 3DS only (scripts/build-3ds.sh, docs/3DS.md): the few POSIX calls libctru's newlib lacks.
  * Updates and downloads (spawning curl) aren't part of the 3DS build, so those calls just fail. */
 #ifdef __3DS__
+#include <3ds.h>
+#include <pthread.h>
 #include <errno.h>
 #include <spawn.h>
 #include <stdio.h>
@@ -67,5 +69,35 @@ int posix_spawnattr_setsigdefault(posix_spawnattr_t* at, const sigset_t* s) { (v
 int posix_spawnp(pid_t* pid, const char* f, const posix_spawn_file_actions_t* fa, const posix_spawnattr_t* at, char* const argv[], char* const envp[]) {
 	(void) pid; (void) f; (void) fa; (void) at; (void) argv; (void) envp;
 	return ENOSYS;
+}
+
+/* The New 3DS has four cores; the app runs on core 0, and a thread libctru's pthread_create makes stays on it, sharing it
+ * with the game. The app's worker threads (the emulation thread of the frame buffer mode, the map and logo captures, the
+ * copies' workers) are made on the spare cores 2 and 3 instead (the way PokeDaisy's 3DS port places its renderer), and
+ * the usual way if that fails. libctru's pthread_t is its Thread, so pthread_join and pthread_detach work on them. */
+extern int __real_pthread_create(pthread_t* thread, const pthread_attr_t* attr, void* (*fn)(void*), void* arg);
+#define N3DS_WORKER_STACK (256 * 1024)
+int __wrap_pthread_create(pthread_t* thread, const pthread_attr_t* attr, void* (*fn)(void*), void* arg) {
+	static int isNew = -1;
+	static int next;
+	if (isNew < 0) {
+		bool n = false;
+		isNew = R_SUCCEEDED(APT_CheckNew3DS(&n)) && n ? 1 : 0;
+	}
+	if (isNew) {
+		s32 prio = 0x30;
+		svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
+		for (int tries = 0; tries < 2; ++tries) {
+			int core = 2 + (next++ & 1);
+			Thread t = threadCreate((ThreadFunc) (void*) fn, arg, N3DS_WORKER_STACK, prio, core, false);
+			if (t) {
+				fprintf(stderr, "thread: started on core %d\n", core);
+				*thread = (pthread_t) t;
+				return 0;
+			}
+		}
+		fprintf(stderr, "thread: no spare core, started the usual way\n");
+	}
+	return __real_pthread_create(thread, attr, fn, arg);
 }
 #endif

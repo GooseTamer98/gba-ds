@@ -2029,6 +2029,26 @@ void ui_brightness(int top, int bottom) {
 static void (*shotHook)(const char* name);
 void ui_on_shot(void (*fn)(const char* name)) { shotHook = fn; }
 
+#ifdef __3DS__
+/* The 3DS's present converts and copies a whole screen. A screen whose picture didn't change (the logo on the second
+ * screen, a paused game) needn't be sent again: a hash of every 7th pixel of its window surface says so, and it is
+ * sent anyway every 30 frames in case a change fell between the sampled pixels. */
+static bool n3ds_view_unchanged(int i) {
+	static uint32_t lastHash[2];
+	static int stale[2];
+	SDL_Surface* sf = views[i].win ? SDL_GetWindowSurface(views[i].win) : NULL;
+	if (!sf || !sf->pixels || sf->format->BytesPerPixel != 4) return false;
+	const uint32_t* px = (const uint32_t*) sf->pixels;
+	const size_t n = (size_t) (sf->pitch / 4) * (size_t) sf->h;
+	uint32_t h = 2166136261u;
+	for (size_t k = 0; k < n; k += 7) h = (h ^ px[k]) * 16777619u;
+	if (h == lastHash[i] && ++stale[i] < 30) return true;
+	lastHash[i] = h;
+	stale[i] = 0;
+	return false;
+}
+#endif
+
 void ui_present(void) {
 	{
 		/* testing (issue #50): GBADS_TEST_PRESENT_STALL=MS,EVERY holds every
@@ -2120,8 +2140,15 @@ void ui_present(void) {
 	for (int i = 0; i < nViews; ++i) {
 		Uint64 vt0 = SDL_GetPerformanceCounter();
 		if (!views[i].retained) {
+#ifdef __3DS__
+			if (!n3ds_view_unchanged(i)) { /* (nothing new on it: its last picture stays on the screen) */
+				SDL_RenderPresent(views[i].ren);
+				lastRedraws |= 1 << i;
+			}
+#else
 			SDL_RenderPresent(views[i].ren);
 			lastRedraws |= 1 << i;
+#endif
 		}
 #if UI_RETAINED
 		else {
