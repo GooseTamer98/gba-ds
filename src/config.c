@@ -32,6 +32,10 @@ void config_defaults(Config* c) {
 	strcpy(c->menuCombo, "none");
 	strcpy(c->romDir, "/storage/roms/gba");
 	strcpy(c->screenshotDir, "/storage/roms/screenshots");
+#ifdef __3DS__ /* the SD card: ROMs in sdmc:/gba-ds/roms (or sdmc:/roms/gba) */
+	strcpy(c->romDir, "sdmc:/gba-ds/roms:sdmc:/roms/gba");
+	strcpy(c->screenshotDir, "sdmc:/gba-ds/screenshots");
+#endif
 	strcpy(c->cheatDir, "/config/retroarch/cheats:/storage/.config/retroarch/cheats");
 	strcpy(c->esConfigDir, "/storage/.config/emulationstation");
 	strcpy(c->libraryView, "list");

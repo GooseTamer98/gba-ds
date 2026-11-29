@@ -21,3 +21,11 @@ jobs:
       - uses: actions/checkout@v5
       - name: Build
         run: scripts/build-3ds.sh
+      - name: Keep the build
+        uses: actions/upload-artifact@v4
+        with:
+          name: gba-ds-3ds
+          path: |
+            build/3ds/gba-ds.3dsx
+            build/3ds/gba-ds.elf
+          if-no-files-found: error
