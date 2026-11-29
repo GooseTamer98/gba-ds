@@ -36,6 +36,7 @@ void config_defaults(Config* c) {
 	strcpy(c->romDir, "/gba-ds/roms:/roms/gba");
 	strcpy(c->screenshotDir, "/gba-ds/screenshots");
 	c->abSwap = true; /* SDL's A is the 3DS's right-hand button (confirm), not the bottom one as on ROCKNIX */
+	c->rewind = false; /* 900 saved states don't fit the 3DS's ~40 MB heap (Settings can turn it on) */
 #endif
 	strcpy(c->cheatDir, "/config/retroarch/cheats:/storage/.config/retroarch/cheats");
 	strcpy(c->esConfigDir, "/storage/.config/emulationstation");
