@@ -26,6 +26,17 @@ fi
 # mGBA's 3DS network-socket file is for its own frontend (needs libctru's socket headers); the core does not use it
 : > "$DEPS/mgba/src/platform/3ds/socket.c"
 : > "$DEPS/mgba/src/gba/sio/dolphin.c"   # Dolphin link cable over sockets: nothing in the app calls it
+# mGBA's 3DS platform settings are for its own frontend: 16-bit colour (GBA DS draws 32-bit pixels, so the picture came out
+# doubled and scrambled) and a 32 MB fixed ROM buffer taken at start-up (the 3DS heap is ~41 MB; 16 MB fits nearly every game)
+sed -i 's/ COLOR_16_BIT COLOR_5_6_5//' "$DEPS/mgba/src/platform/3ds/CMakeLists.txt"
+python3 - "$DEPS/mgba/src/platform/3ds/ctru-heap.c" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+a = s.index('\tromBuffer = malloc(0x02000000);')
+b = s.index('\tromBuffer = malloc(0x01000000);')
+open(p, 'w').write(s[:a] + s[b:])
+PY
 cmake -S "$DEPS/mgba" -B "$DEPS/mgba/build-3ds" -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" \
 	"${MGBA_OPTS[@]}" -D3DS=ON -DUSE_LZMA=OFF -DCMAKE_C_FLAGS="-march=armv6k -mtune=mpcore -mfloat-abi=hard -O2 -D_GNU_SOURCE"
 make -C "$DEPS/mgba/build-3ds" -j"$(nproc)" mgba zlibstatic > "$OUT/mgba.log" 2>&1 || { grep -E "error|\*\*\*" "$OUT/mgba.log" | head -30; exit 1; }
