@@ -78,6 +78,18 @@ static void on_crash(int sig) {
 #include <3ds/os.h>
 #include <3ds/allocator/linear.h>
 #include <sys/stat.h>
+#include <3ds/svc.h>
+#include <3ds/services/apt.h>
+#include <time.h>
+/* a fixed amount of integer work, timed: the same figure on every run of the same CPU mode */
+static double n3ds_cpu_bench(void) {
+	struct timespec t0, t1;
+	volatile unsigned x = 12345;
+	clock_gettime(CLOCK_MONOTONIC, &t0);
+	for (unsigned i = 0; i < 6000000u; ++i) x = x * 1664525u + 1013904223u + i;
+	clock_gettime(CLOCK_MONOTONIC, &t1);
+	return (t1.tv_sec - t0.tv_sec) * 1000.0 + (t1.tv_nsec - t0.tv_nsec) / 1e6;
+}
 static void n3ds_exit_note(void) {
 	fprintf(stderr, "exit: heap %u KB, linear free %u KB\n", (unsigned) (envGetHeapSize() >> 10), (unsigned) (linearSpaceFree() >> 10));
 	fflush(stderr);
@@ -137,8 +149,17 @@ int main(int argc, char** argv) {
 		fclose(boot);
 	}
 	atexit(n3ds_exit_note);
-	osSetSpeedupEnable(true); /* the New 3DS's 804 MHz and 4 MB L2 cache (268 MHz otherwise); no effect on an Old 3DS */
-	fprintf(stderr, "New 3DS speed-up requested\n");
+	{
+		/* does the fast mode take effect? the same loop, timed before and after asking for it (about 3x quicker at 804 MHz) */
+		bool isNew = false;
+		Result nr = APT_CheckNew3DS(&isNew);
+		double before = n3ds_cpu_bench();
+		osSetSpeedupEnable(true); /* the New 3DS's 804 MHz and 4 MB L2 cache (268 MHz otherwise); no effect on an Old 3DS */
+		svcSleepThread(100 * 1000 * 1000LL);
+		double after = n3ds_cpu_bench();
+		fprintf(stderr, "New 3DS: %s (APT result %08lX); CPU test %.1f ms before the speed-up, %.1f ms after (%.1fx)\n", isNew ? "yes" : "no",
+		        (unsigned long) nr, before, after, after > 0 ? before / after : 0.0);
+	}
 	fprintf(stderr, "heap %u KB, linear free %u KB\n", (unsigned) (envGetHeapSize() >> 10), (unsigned) (linearSpaceFree() >> 10));
 #endif
 	fprintf(stderr, "GBA DS %s\n", GBADS_VERSION);
