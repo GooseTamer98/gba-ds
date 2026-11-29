@@ -32,12 +32,6 @@ void config_defaults(Config* c) {
 	strcpy(c->menuCombo, "none");
 	strcpy(c->romDir, "/storage/roms/gba");
 	strcpy(c->screenshotDir, "/storage/roms/screenshots");
-#ifdef __3DS__ /* the SD card: ROMs in /gba-ds/roms or /roms/gba (no "sdmc:": the folder list is split at colons) */
-	strcpy(c->romDir, "/gba-ds/roms:/roms/gba");
-	strcpy(c->screenshotDir, "/gba-ds/screenshots");
-	c->abSwap = true; /* SDL's A is the 3DS's right-hand button (confirm), not the bottom one as on ROCKNIX */
-	c->rewind = false; /* 900 saved states don't fit the 3DS's ~40 MB heap (Settings can turn it on) */
-#endif
 	strcpy(c->cheatDir, "/config/retroarch/cheats:/storage/.config/retroarch/cheats");
 	strcpy(c->esConfigDir, "/storage/.config/emulationstation");
 	strcpy(c->libraryView, "list");
@@ -99,6 +93,14 @@ void config_defaults(Config* c) {
 	strcpy(c->borderColor, "000000");
 	strcpy(c->language, "auto");
 	c->languageAsked = true;
+#ifdef __3DS__ /* last, so nothing above overrides these */
+	/* the SD card: ROMs in /gba-ds/roms or /roms/gba (no "sdmc:": the folder list is split at colons) */
+	strcpy(c->romDir, "/gba-ds/roms:/roms/gba");
+	strcpy(c->screenshotDir, "/gba-ds/screenshots");
+	c->abSwap = true; /* SDL's A is the 3DS's right-hand button (confirm), not the bottom one as on ROCKNIX */
+	c->rewind = false; /* 900 saved states don't fit the 3DS's ~40 MB heap (Settings can turn it on) */
+	c->overlayMode = OVM_OFF; /* the bezel is a full-screen blend every frame: too much for the ARM11 */
+#endif
 }
 
 static bool parse_bool(const char* v) {

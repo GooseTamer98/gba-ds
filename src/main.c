@@ -75,6 +75,7 @@ static void on_crash(int sig) {
 #include <errno.h>
 #include <3ds/types.h>
 #include <3ds/env.h>
+#include <3ds/os.h>
 #include <3ds/allocator/linear.h>
 #include <sys/stat.h>
 static void n3ds_exit_note(void) {
@@ -132,6 +133,8 @@ int main(int argc, char** argv) {
 		fclose(boot);
 	}
 	atexit(n3ds_exit_note);
+	osSetSpeedupEnable(true); /* the New 3DS's 804 MHz and 4 MB L2 cache (268 MHz otherwise); no effect on an Old 3DS */
+	fprintf(stderr, "New 3DS speed-up requested\n");
 	fprintf(stderr, "heap %u KB, linear free %u KB\n", (unsigned) (envGetHeapSize() >> 10), (unsigned) (linearSpaceFree() >> 10));
 #endif
 	fprintf(stderr, "GBA DS %s\n", GBADS_VERSION);

@@ -179,6 +179,29 @@ static void n3ds_heap_note(const char* what) {
 	fprintf(stderr, "heap: %s: %d KB in use, %d KB free in the arena\n", what, (int) (mi.uordblks >> 10), (int) (mi.fordblks >> 10));
 }
 #endif
+#ifdef __3DS__
+/* every 300 frames: the average gap between frames (a smooth game is 16.7 ms), the slowest gap, and the time ui_present took */
+static void n3ds_perf_tick(Uint64 presentStart) {
+	static Uint64 last, firstNow;
+	static double sumGap, maxGap, sumPresent;
+	static int n;
+	const double f = (double) SDL_GetPerformanceFrequency();
+	Uint64 now = SDL_GetPerformanceCounter();
+	if (last) {
+		double gap = (double) (now - last) * 1000.0 / f;
+		sumGap += gap;
+		if (gap > maxGap) maxGap = gap;
+		sumPresent += (double) (now - presentStart) * 1000.0 / f;
+		if (!firstNow) firstNow = now;
+		if (++n == 300) {
+			fprintf(stderr, "perf: 300 frames: gap avg %.1f ms (%.1f fps), slowest %.1f ms, present avg %.1f ms\n", sumGap / n, 1000.0 * n / sumGap, maxGap, sumPresent / n);
+			sumGap = maxGap = sumPresent = 0;
+			n = 0;
+		}
+	}
+	last = now;
+}
+#endif
 static void run_frame(uint32_t keys) {
 #ifdef __3DS__
 	static int heapFrames;
@@ -7542,7 +7565,13 @@ static enum GameExit game_run_inner(Config* c, const char* rom, bool fromLibrary
 			 * for tests, whose frames are counted exactly) */
 			const bool keep = cfg->keepSound && audio && !ff && !rewinding && !noPace && !ui_scripted();
 			if (keep) keeper_arm(keys, audio, want.freq, hl.targetQueued * 3, aheadInFlight ? 1 : 0);
+#ifdef __3DS__
+			Uint64 presentStart = SDL_GetPerformanceCounter();
+#endif
 			ui_present();
+#ifdef __3DS__
+			n3ds_perf_tick(presentStart);
+#endif
 			if (keep) {
 				int kept = keeper_disarm();
 				if (kept) {
