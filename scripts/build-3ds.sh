@@ -28,7 +28,7 @@ fi
 : > "$DEPS/mgba/src/gba/sio/dolphin.c"   # Dolphin link cable over sockets: nothing in the app calls it
 cmake -S "$DEPS/mgba" -B "$DEPS/mgba/build-3ds" -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" \
 	"${MGBA_OPTS[@]}" -D3DS=ON -DUSE_LZMA=OFF -DCMAKE_C_FLAGS="-march=armv6k -mtune=mpcore -mfloat-abi=hard -O2 -D_GNU_SOURCE"
-make -C "$DEPS/mgba/build-3ds" -j"$(nproc)" mgba > "$OUT/mgba.log" 2>&1 || { grep -E "error|\*\*\*" "$OUT/mgba.log" | head -30; exit 1; }
+make -C "$DEPS/mgba/build-3ds" -j"$(nproc)" mgba zlibstatic > "$OUT/mgba.log" 2>&1 || { grep -E "error|\*\*\*" "$OUT/mgba.log" | head -30; exit 1; }
 
 # SDL2 with the N3DS backend (SDL 2.28 and later)
 if [ ! -f "$PREFIX/lib/libSDL2.a" ]; then
@@ -88,7 +88,7 @@ if [ "$appfail" = 0 ]; then
 	         cheats esinteg textfont pixfont fonts_data ra http sha256 widedl update clocks upscale upscale_shaders; do APPOBJ="$APPOBJ $OUT/$f.o"; done
 	MODOBJ=$(ls "$OUT"/{workers,twins,toggle,second,hud,rgba,emu,patch,mapcap,profiles,logo_masks,climb,logo}.o)
 	if "$CC" -specs=3dsx.specs -march=armv6k -mtune=mpcore -mfloat-abi=hard -o "$OUT/gba-ds.elf" $APPOBJ $MODOBJ "$OUT"/libs/*.o \
-		"$DEPS/mgba/build-3ds/libmgba.a" -L"$PREFIX/lib" -L"$DEVKITPRO/libctru/lib" -lSDL2 -lctru -lm > "$OUT/link.log" 2>&1; then
+		"$DEPS/mgba/build-3ds/libmgba.a" $(find "$DEPS/mgba/build-3ds" -name libz.a | head -1) -L"$PREFIX/lib" -L"$DEVKITPRO/libctru/lib" -lSDL2main -lSDL2 -lctru -lm > "$OUT/link.log" 2>&1; then
 		echo "link ok"
 		3dsxtool "$OUT/gba-ds.elf" "$OUT/gba-ds.3dsx" && echo "3dsx: $(ls -l "$OUT/gba-ds.3dsx")"
 	else
