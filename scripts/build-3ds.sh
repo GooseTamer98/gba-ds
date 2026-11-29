@@ -24,8 +24,8 @@ if [ ! -d "$DEPS/mgba" ]; then
 	git -C "$DEPS/mgba" checkout -q "$MGBA_COMMIT"
 fi
 cmake -S "$DEPS/mgba" -B "$DEPS/mgba/build-3ds" -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" \
-	"${MGBA_OPTS[@]}" -DUSE_LZMA=OFF -DCMAKE_C_FLAGS="-march=armv6k -mtune=mpcore -mfloat-abi=hard -O2 -D_GNU_SOURCE"
-make -C "$DEPS/mgba/build-3ds" -j"$(nproc)" mgba
+	"${MGBA_OPTS[@]}" -D3DS=ON -DUSE_LZMA=OFF -DCMAKE_C_FLAGS="-march=armv6k -mtune=mpcore -mfloat-abi=hard -O2 -D_GNU_SOURCE"
+make -C "$DEPS/mgba/build-3ds" -j"$(nproc)" mgba > "$OUT/mgba.log" 2>&1 || { grep -E "error|\*\*\*" "$OUT/mgba.log" | head -30; exit 1; }
 
 # SDL2 with the N3DS backend (SDL 2.28 and later)
 if [ ! -f "$PREFIX/lib/libSDL2.a" ]; then

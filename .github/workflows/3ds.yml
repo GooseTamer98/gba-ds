@@ -4,7 +4,7 @@ name: 3DS
 
 on:
   push:
-    branches: ['3ds']
+    branches: ['3ds', 'claude/wizardly-thompson-xnt0k3']
     paths: ['scripts/build-3ds.sh', 'scripts/mgba-options.sh', 'src/**', '.github/workflows/3ds.yml']
   workflow_dispatch:
 
