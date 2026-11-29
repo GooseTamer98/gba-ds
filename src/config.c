@@ -100,6 +100,13 @@ void config_defaults(Config* c) {
 	c->abSwap = true; /* SDL's A is the 3DS's right-hand button (confirm), not the bottom one as on ROCKNIX */
 	c->rewind = false; /* 900 saved states don't fit the 3DS's ~40 MB heap (Settings can turn it on) */
 	c->overlayMode = OVM_OFF; /* the bezel is a full-screen blend every frame: too much for the ARM11 */
+	/* HOME belongs to the 3DS's system: the hotkeys use SELECT as their modifier (SELECT + X: the contextual toggle,
+	 * SELECT + Y: the quick menu, SELECT + START: quit); `hotkey_toggle = ...` in gba-ds.cfg moves them */
+	strcpy(c->hotkey, "select");
+	for (int i = 0; i < HK_COUNT; ++i) {
+		if (!strcmp(hotkeyNames[i], "toggle")) strcpy(c->hotkeyBtn[i], "x");
+		if (!strcmp(hotkeyNames[i], "quick_menu")) strcpy(c->hotkeyBtn[i], "y");
+	}
 #endif
 }
 
