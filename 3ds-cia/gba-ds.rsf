@@ -46,7 +46,6 @@ AccessControlInfo:
   SpecialMemoryArrange    : true
   SystemModeExt           : 124MB
   ResourceLimitCategory   : Application
-  KernelFlags:
   SystemCallAccess:
     ControlMemory: 1
     QueryMemory: 2
@@ -109,7 +108,6 @@ AccessControlInfo:
     MapProcessMemory: 113
     UnmapProcessMemory: 114
     ControlProcess: 123
-  InterruptNumbers:
   ServiceAccessControl:
     - APT:U
     - ac:u
