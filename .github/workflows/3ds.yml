@@ -21,6 +21,15 @@ jobs:
       - uses: actions/checkout@v5
       - name: Build
         run: scripts/build-3ds.sh
+      - name: Where a crash was
+        if: always()
+        run: |
+          E=build/3ds/gba-ds.elf
+          B=/opt/devkitpro/devkitARM/bin/arm-none-eabi
+          # addresses from the owner's crash screens (the 3DSX loads at 0x100000, as linked)
+          $B-addr2line -f -C -e $E 0x150788 0x150A78 || true
+          $B-readelf -lS $E | head -60 || true
+          $B-nm -n $E | awk '$1 >= "00150000" && $1 <= "00151000"' | head -30 || true
       - name: Keep the build
         uses: actions/upload-artifact@v4
         with:
