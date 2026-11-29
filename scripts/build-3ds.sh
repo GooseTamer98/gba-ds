@@ -74,4 +74,27 @@ for f in src/main.c src/config.c src/i18n.c src/i18n_data.c src/font.c src/ui.c 
 	fi
 done
 echo "3DS step 2a: $appfail app files do not compile yet"
+
+# step 2b: the vendored libraries (WebP logos, RZIP states), then link every object into a .3dsx
+# (libctru's main, SDL2, libmgba). Unresolved symbols are listed, not fatal yet.
+CF="-std=gnu11 -O2 -march=armv6k -mtune=mpcore -mfloat-abi=hard -D__3DS__ -D_GNU_SOURCE"
+mkdir -p "$OUT/libs"
+for f in third_party/libwebp/src/dec/*.c third_party/libwebp/src/dsp/*.c third_party/libwebp/src/utils/*.c third_party/rzstd/src/*.c; do
+	"$CC" $CF -Ithird_party/libwebp -Ithird_party/rzstd/include -w -c "$f" -o "$OUT/libs/$(echo "$f" | tr / _).o" 2>> "$OUT/libs.log" || echo "lib FAIL $f"
+done
+if [ "$appfail" = 0 ]; then
+	APPOBJ=""
+	for f in main config i18n i18n_data font ui library mapper hotkeys folderpick game paths image brand_data bezel bezel_logo \
+	         cheats esinteg textfont pixfont fonts_data ra http sha256 widedl update clocks upscale upscale_shaders; do APPOBJ="$APPOBJ $OUT/$f.o"; done
+	MODOBJ=$(ls "$OUT"/{workers,twins,toggle,second,hud,rgba,emu,patch,mapcap,profiles,logo_masks,climb,logo}.o)
+	if "$CC" -specs=3dsx.specs -march=armv6k -mtune=mpcore -mfloat-abi=hard -o "$OUT/gba-ds.elf" $APPOBJ $MODOBJ "$OUT"/libs/*.o \
+		"$DEPS/mgba/build-3ds/libmgba.a" -L"$PREFIX/lib" -L"$DEVKITPRO/libctru/lib" -lSDL2 -lctru -lm > "$OUT/link.log" 2>&1; then
+		echo "link ok"
+		3dsxtool "$OUT/gba-ds.elf" "$OUT/gba-ds.3dsx" && echo "3dsx: $(ls -l "$OUT/gba-ds.3dsx")"
+	else
+		echo "link FAIL: $(grep -c 'undefined reference' "$OUT/link.log") undefined references"
+		grep -o "undefined reference to .*" "$OUT/link.log" | sort | uniq -c | sort -rn | head -40
+		grep -v "undefined reference" "$OUT/link.log" | head -10
+	fi
+fi
 exit $fail

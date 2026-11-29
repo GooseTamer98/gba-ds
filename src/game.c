@@ -64,7 +64,7 @@ static long thread_preemptions(void) {
 }
 static double thread_cpu_ms(void) {
 	struct timespec t;
-#ifdef __wasi__
+#if defined(__wasi__) || defined(__3DS__)
 	if (clock_gettime(CLOCK_MONOTONIC, &t) != 0) return 0;
 #else
 	if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t) != 0) return 0;
