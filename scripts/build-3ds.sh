@@ -55,4 +55,23 @@ for f in src/workers.c src/twins.c src/toggle.c src/second.c src/hud.c src/rgba.
 	fi
 done
 echo "3DS step 1: $([ $fail = 0 ] && echo built || echo 'some files failed')"
+
+# step 2a: the rest of the app compiled against SDL2's N3DS backend, to list what has to change
+# (not a failure of the run: the app is not ported yet)
+appfail=0
+for f in src/main.c src/config.c src/i18n.c src/i18n_data.c src/font.c src/ui.c src/library.c src/mapper.c \
+         src/hotkeys.c src/folderpick.c src/game.c src/paths.c src/image.c src/brand_data.c src/bezel.c \
+         src/bezel_logo.c src/cheats.c src/esinteg.c src/textfont.c src/pixfont.c src/fonts_data.c src/ra.c \
+         src/http.c src/sha256.c src/widedl.c src/update.c src/clocks.c src/upscale.c src/upscale_shaders.c; do
+	b=$(basename "$f" .c)
+	if "$CC" -std=gnu11 -O2 -march=armv6k -mtune=mpcore -mfloat-abi=hard -D__3DS__ -D_GNU_SOURCE \
+		-DGBADS_VERSION="\"$VER\"" $DEFS -I"$DEVKITPRO/libctru/include" -I"$DEPS/mgba/include" \
+		-I"$DEPS/mgba/build-3ds/include" -I"$PREFIX/include/SDL2" -Ithird_party/rzstd/include \
+		-Wall -Wno-unused-parameter -c "$f" -o "$OUT/$b.o" 2> "$OUT/$b.log"; then
+		echo "app ok    $f"
+	else
+		echo "app FAIL  $f: $(grep -c 'error' "$OUT/$b.log") errors"; grep -m4 'error' "$OUT/$b.log"; appfail=$((appfail+1))
+	fi
+done
+echo "3DS step 2a: $appfail app files do not compile yet"
 exit $fail
