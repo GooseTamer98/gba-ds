@@ -33,7 +33,9 @@
 #include <math.h>
 #ifndef __wasi__
 #include <sys/resource.h>
+#ifndef __3DS__
 #include <sys/syscall.h>
+#endif
 #endif
 
 typedef struct {
@@ -589,7 +591,7 @@ static uint32_t rom_crc_read(const char* path, char files[][1024], int nFiles, i
 
 static void* rom_crc_worker(void* arg) {
 	(void) arg;
-#ifndef __wasi__
+#if !defined(__wasi__) && !defined(__3DS__)
 	setpriority(PRIO_PROCESS, (id_t) syscall(SYS_gettid), 19); /* (background work: the game first) */
 #endif
 	pthread_mutex_lock(&crcLock);

@@ -27,7 +27,9 @@
 #include <strings.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
+#ifndef __3DS__
 #include <sys/syscall.h>
+#endif
 #include <time.h>
 
 /* the left stick presses the D-pad (issue #57): game.c turns it off for a game
@@ -2916,7 +2918,7 @@ static volatile unsigned fileCrcGen;
 
 static void* file_crc_worker(void* arg) {
 	(void) arg;
-#ifndef __wasi__
+#if !defined(__wasi__) && !defined(__3DS__)
 	setpriority(PRIO_PROCESS, (id_t) syscall(SYS_gettid), 10); /* (below the list, above the logo extraction's 19) */
 #endif
 	pthread_mutex_lock(&fileCrcLock);

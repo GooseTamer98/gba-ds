@@ -66,7 +66,7 @@ for f in src/main.c src/config.c src/i18n.c src/i18n_data.c src/font.c src/ui.c 
 	b=$(basename "$f" .c)
 	if "$CC" -std=gnu11 -O2 -march=armv6k -mtune=mpcore -mfloat-abi=hard -D__3DS__ -D_GNU_SOURCE \
 		-DGBADS_VERSION="\"$VER\"" $DEFS -I"$DEVKITPRO/libctru/include" -I"$DEPS/mgba/include" \
-		-I"$DEPS/mgba/build-3ds/include" -I"$PREFIX/include/SDL2" -Ithird_party/rzstd/include \
+		-I"$DEPS/mgba/build-3ds/include" -I"$PREFIX/include/SDL2" -Ithird_party/rzstd/include -Ithird_party/libwebp -Ithird_party/rcheevos/include -Ithird_party/rcheevos/src \
 		-Wall -Wno-unused-parameter -c "$f" -o "$OUT/$b.o" 2> "$OUT/$b.log"; then
 		echo "app ok    $f"
 	else

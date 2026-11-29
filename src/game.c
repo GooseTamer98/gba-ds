@@ -40,7 +40,9 @@ extern void web_sleep(unsigned ms) __attribute__((import_module("env"), import_n
 #include <time.h>
 #include <limits.h>
 #include <sys/stat.h>
+#ifndef __3DS__
 #include <sys/utsname.h>
+#endif
 #ifdef __ANDROID__
 #include <sys/system_properties.h>
 #endif
@@ -4407,8 +4409,10 @@ static void bug_info(Text* t, const char* date, uint64_t back) {
 	if (f) fclose(f);
 	if (file_exists("/etc/banana")) text_add(t, "BananaOS (/etc/banana)\n");
 #endif
+#ifndef __3DS__
 	struct utsname u;
 	if (uname(&u) == 0) text_add(t, "Kernel: %s %s %s\n", u.sysname, u.release, u.machine);
+#endif
 	text_add(t, "SDL video %s, audio %s\n", SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "?",
 	         SDL_GetCurrentAudioDriver() ? SDL_GetCurrentAudioDriver() : "?");
 	for (int i = 0; i < nScreens; ++i) {
