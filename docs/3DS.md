@@ -54,3 +54,18 @@ so most of it carries over; what matters is the hardware:
   on fixture ROMs; the second-screen pictures can also be checked on the host
   with `tools/regress.py` as for every other target.
 - Not planned (as in that port): DS games, RetroAchievements, overlays.
+
+## Test build 1 (first run on a New 3DS)
+
+Untested on a console: it links, nothing more is known. From the run's page
+(Actions > 3DS > the newest run > Artifacts > `gba-ds-3ds`):
+
+1. Unzip; put `gba-ds.3dsx` in `sdmc:/3ds/gba-ds/` (Homebrew Launcher).
+2. ROMs in `sdmc:/gba-ds/roms/` (or `sdmc:/roms/gba/`).
+3. Start it from the Homebrew Launcher. New 3DS only.
+
+What to report: does it start, what is on each screen (top / bottom), does the
+game list show, does a game start, does the second screen show anything, and the
+log if one was written (`gba-ds.log` beside the `.3dsx`). Known gaps: no sound
+path checked, no touch/input mapping checked, no packaging (`.cia`), no
+SMDH icon, no update or download (they fail on purpose, `src/n3ds_compat.c`).
