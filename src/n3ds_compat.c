@@ -22,8 +22,10 @@ char* dirname(char* path) {
 	return path;
 }
 
-/* newlib declares the GNU basename (const char*, never modifies it) when _GNU_SOURCE is on */
-char* basename(const char* path) {
+/* paths.c calls libgen's basename; with _GNU_SOURCE newlib's string.h renames the GNU one to __gnu_basename,
+ * so the plain symbol is defined here under an assembler label */
+char* n3ds_basename(const char* path) __asm__("basename");
+char* n3ds_basename(const char* path) {
 	if (!path || !*path) return (char*) ".";
 	const char* slash = strrchr(path, '/');
 	return (char*) ((slash && slash[1]) ? slash + 1 : path);

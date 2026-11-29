@@ -87,7 +87,7 @@ Z="$DEPS/mgba/src/third-party/zlib"
 mkdir -p "$OUT/zinc"
 [ -f "$Z/zconf.h" ] || cp "$Z/zconf.h.in" "$OUT/zinc/zconf.h"   # cmake's generated header: the template is valid as it stands
 for f in adler32 compress crc32 deflate gzclose gzlib gzread gzwrite infback inffast inflate inftrees trees uncompr zutil; do
-	"$CC" $CF -I"$Z" -I"$OUT/zinc" -w -c "$Z/$f.c" -o "$OUT/libs/zlib_$f.o" 2> "$OUT/zlib_$f.log" || { echo "zlib FAIL $f"; head -5 "$OUT/zlib_$f.log"; }
+	"$CC" $CF -include unistd.h -I"$Z" -I"$OUT/zinc" -w -c "$Z/$f.c" -o "$OUT/libs/zlib_$f.o" 2> "$OUT/zlib_$f.log" || { echo "zlib FAIL $f"; head -5 "$OUT/zlib_$f.log"; }
 done
 # the POSIX calls newlib lacks (src/n3ds_compat.c)
 "$CC" $CF -w -c src/n3ds_compat.c -o "$OUT/libs/n3ds_compat.o" 2> "$OUT/compat.log" || { echo "compat FAIL"; head -30 "$OUT/compat.log"; }
