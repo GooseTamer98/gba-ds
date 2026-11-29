@@ -72,6 +72,7 @@ static void on_crash(int sig) {
 #endif
 
 #ifdef __3DS__
+#include <errno.h>
 #include <3ds/types.h>
 #include <3ds/env.h>
 #include <3ds/allocator/linear.h>
@@ -117,8 +118,19 @@ int main(int argc, char** argv) {
 #endif
 #ifdef __3DS__
 	/* no console on the 3DS: the log goes to the SD card, line by line, so a crash still leaves it */
-	mkdir("sdmc:/gba-ds", 0777);
-	if (freopen("sdmc:/gba-ds/log.txt", "w", stderr)) setvbuf(stderr, NULL, _IOLBF, 0);
+	errno = 0;
+	int mkRes = mkdir("sdmc:/gba-ds", 0777), mkErr = errno;
+	errno = 0;
+	FILE* logf = freopen("sdmc:/gba-ds/log.txt", "w", stderr);
+	int logErr = errno;
+	if (!logf) logf = freopen("sdmc:/gba-ds-log.txt", "w", stderr); /* the folder couldn't be made: the card's root */
+	if (logf) setvbuf(stderr, NULL, _IOLBF, 0);
+	FILE* boot = fopen("sdmc:/gba-ds-boot.txt", "w"); /* says what the lines above did, even when no log could be made */
+	if (boot) {
+		fprintf(boot, "GBA DS %s (3DS)\nmkdir sdmc:/gba-ds: %d (errno %d)\nlog in the folder: %s (errno %d)\nlog at all: %s\n", GBADS_VERSION, mkRes,
+		        mkErr, logErr ? "no" : "yes", logErr, logf ? "yes" : "no");
+		fclose(boot);
+	}
 	atexit(n3ds_exit_note);
 	fprintf(stderr, "heap %u KB, linear free %u KB\n", (unsigned) (envGetHeapSize() >> 10), (unsigned) (linearSpaceFree() >> 10));
 #endif
