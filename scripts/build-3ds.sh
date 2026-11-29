@@ -84,11 +84,13 @@ for f in third_party/libwebp/src/dec/*.c third_party/libwebp/src/dsp/*.c third_p
 done
 # mGBA's bundled zlib (.zip ROMs, states), compiled straight in
 Z="$DEPS/mgba/src/third-party/zlib"
+mkdir -p "$OUT/zinc"
+[ -f "$Z/zconf.h" ] || cp "$Z/zconf.h.in" "$OUT/zinc/zconf.h"   # cmake's generated header: the template is valid as it stands
 for f in adler32 compress crc32 deflate gzclose gzlib gzread gzwrite infback inffast inflate inftrees trees uncompr zutil; do
-	"$CC" $CF -I"$Z" -w -c "$Z/$f.c" -o "$OUT/libs/zlib_$f.o" 2>> "$OUT/libs.log" || echo "zlib FAIL $f"
+	"$CC" $CF -I"$Z" -I"$OUT/zinc" -w -c "$Z/$f.c" -o "$OUT/libs/zlib_$f.o" 2> "$OUT/zlib_$f.log" || { echo "zlib FAIL $f"; head -5 "$OUT/zlib_$f.log"; }
 done
 # the POSIX calls newlib lacks (src/n3ds_compat.c)
-"$CC" $CF -w -c src/n3ds_compat.c -o "$OUT/libs/n3ds_compat.o" 2>> "$OUT/libs.log" || { echo "compat FAIL"; head -20 "$OUT/libs.log"; }
+"$CC" $CF -w -c src/n3ds_compat.c -o "$OUT/libs/n3ds_compat.o" 2> "$OUT/compat.log" || { echo "compat FAIL"; head -30 "$OUT/compat.log"; }
 if [ "$appfail" = 0 ]; then
 	APPOBJ=""
 	for f in main config i18n i18n_data font ui library mapper hotkeys folderpick game paths image brand_data bezel bezel_logo \

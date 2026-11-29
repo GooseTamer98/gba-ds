@@ -22,13 +22,11 @@ char* dirname(char* path) {
 	return path;
 }
 
-char* basename(char* path) {
-	static char dot[] = ".";
-	if (!path || !*path) return dot;
-	char* end = path + strlen(path);
-	while (end > path + 1 && end[-1] == '/') *--end = 0;
-	char* slash = strrchr(path, '/');
-	return (slash && slash[1]) ? slash + 1 : path;
+/* newlib declares the GNU basename (const char*, never modifies it) when _GNU_SOURCE is on */
+char* basename(const char* path) {
+	if (!path || !*path) return (char*) ".";
+	const char* slash = strrchr(path, '/');
+	return (char*) ((slash && slash[1]) ? slash + 1 : path);
 }
 
 ssize_t pread(int fd, void* buf, size_t n, off_t off) {
