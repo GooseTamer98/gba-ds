@@ -38,7 +38,7 @@ b = s.index('\tromBuffer = malloc(0x01000000);')
 open(p, 'w').write(s[:a] + s[b:])
 PY
 cmake -S "$DEPS/mgba" -B "$DEPS/mgba/build-3ds" -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" \
-	"${MGBA_OPTS[@]}" -D3DS=ON -DUSE_LZMA=OFF -DCMAKE_C_FLAGS="-march=armv6k -mtune=mpcore -mfloat-abi=hard -O2 -D_GNU_SOURCE"
+	"${MGBA_OPTS[@]}" -D3DS=ON -DUSE_LZMA=OFF -DCMAKE_C_FLAGS="-march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft -fomit-frame-pointer -fwrapv -mword-relocations -O2 -D_GNU_SOURCE"
 make -C "$DEPS/mgba/build-3ds" -j"$(nproc)" mgba zlibstatic > "$OUT/mgba.log" 2>&1 || { grep -E "error|\*\*\*" "$OUT/mgba.log" | head -30; exit 1; }
 
 # SDL2 with the N3DS backend (SDL 2.28 and later)
@@ -95,7 +95,7 @@ VER=$(cat VERSION)
 fail=0
 for f in src/workers.c src/twins.c src/toggle.c src/second.c src/hud.c src/rgba.c \
          src/emu.c src/patch.c src/mapcap.c src/profiles.c src/logo_masks.c src/climb.c src/logo.c; do
-	if "$CC" -std=gnu11 -O2 -march=armv6k -mtune=mpcore -mfloat-abi=hard -D__3DS__ -D_GNU_SOURCE \
+	if "$CC" -std=gnu11 -O2 -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft -fomit-frame-pointer -fwrapv -mword-relocations -D__3DS__ -D_GNU_SOURCE \
 		-DGBADS_VERSION="\"$VER\"" $DEFS -I"$DEVKITPRO/libctru/include" -I"$DEPS/mgba/include" -I"$DEPS/mgba/build-3ds/include" \
 		-Ithird_party/rzstd/include -Wall -Wno-unused-parameter -c "$f" -o "$OUT/$(basename "$f" .c).o" 2> "$OUT/$(basename "$f" .c).log"; then
 		echo "ok    $f"
@@ -113,7 +113,7 @@ for f in src/main.c src/config.c src/i18n.c src/i18n_data.c src/font.c src/ui.c 
          src/bezel_logo.c src/cheats.c src/esinteg.c src/textfont.c src/pixfont.c src/fonts_data.c src/ra.c \
          src/http.c src/sha256.c src/widedl.c src/update.c src/clocks.c src/upscale.c src/upscale_shaders.c; do
 	b=$(basename "$f" .c)
-	if "$CC" -std=gnu11 -O2 -march=armv6k -mtune=mpcore -mfloat-abi=hard -D__3DS__ -D_GNU_SOURCE \
+	if "$CC" -std=gnu11 -O2 -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft -fomit-frame-pointer -fwrapv -mword-relocations -D__3DS__ -D_GNU_SOURCE \
 		-DGBADS_VERSION="\"$VER\"" $DEFS -I"$DEVKITPRO/libctru/include" -I"$DEPS/mgba/include" \
 		-I"$DEPS/mgba/build-3ds/include" -I"$PREFIX/include/SDL2" -Ithird_party/rzstd/include -Ithird_party/libwebp -Ithird_party/rcheevos/include -Ithird_party/rcheevos/src \
 		-Wall -Wno-unused-parameter -c "$f" -o "$OUT/$b.o" 2> "$OUT/$b.log"; then
@@ -126,7 +126,7 @@ echo "3DS step 2a: $appfail app files do not compile yet"
 
 # step 2b: the vendored libraries (WebP logos, RZIP states), then link every object into a .3dsx
 # (libctru's main, SDL2, libmgba). Unresolved symbols are listed, not fatal yet.
-CF="-std=gnu11 -O2 -march=armv6k -mtune=mpcore -mfloat-abi=hard -D__3DS__ -D_GNU_SOURCE"
+CF="-std=gnu11 -O2 -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft -fomit-frame-pointer -fwrapv -mword-relocations -D__3DS__ -D_GNU_SOURCE"
 mkdir -p "$OUT/libs"
 for f in third_party/libwebp/src/dec/*.c third_party/libwebp/src/dsp/*.c third_party/libwebp/src/utils/*.c third_party/rzstd/src/*.c; do
 	"$CC" $CF -Ithird_party/libwebp -Ithird_party/rzstd/include -w -c "$f" -o "$OUT/libs/$(echo "$f" | tr / _).o" 2>> "$OUT/libs.log" || echo "lib FAIL $f"
@@ -145,7 +145,7 @@ if [ "$appfail" = 0 ]; then
 	for f in main config i18n i18n_data font ui library mapper hotkeys folderpick game paths image brand_data bezel bezel_logo \
 	         cheats esinteg textfont pixfont fonts_data ra http sha256 widedl update clocks upscale upscale_shaders; do APPOBJ="$APPOBJ $OUT/$f.o"; done
 	MODOBJ=$(ls "$OUT"/{workers,twins,toggle,second,hud,rgba,emu,patch,mapcap,profiles,logo_masks,climb,logo}.o)
-	if "$CC" -specs=3dsx.specs -Wl,--wrap=pthread_create -Wl,--wrap=abort -march=armv6k -mtune=mpcore -mfloat-abi=hard -o "$OUT/gba-ds.elf" $APPOBJ $MODOBJ "$OUT"/libs/*.o \
+	if "$CC" -specs=3dsx.specs -Wl,--wrap=pthread_create -Wl,--wrap=abort -march=armv6k -mtune=mpcore -mfloat-abi=hard  -o "$OUT/gba-ds.elf" $APPOBJ $MODOBJ "$OUT"/libs/*.o \
 		"$DEPS/mgba/build-3ds/libmgba.a" -L"$PREFIX/lib" -L"$DEVKITPRO/libctru/lib" -lSDL2main -lSDL2 -lctru -lm > "$OUT/link.log" 2>&1; then
 		echo "link ok"
 		3dsxtool "$OUT/gba-ds.elf" "$OUT/gba-ds.3dsx" && echo "3dsx: $(ls -l "$OUT/gba-ds.3dsx")"
