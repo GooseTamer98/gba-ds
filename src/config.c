@@ -32,9 +32,10 @@ void config_defaults(Config* c) {
 	strcpy(c->menuCombo, "none");
 	strcpy(c->romDir, "/storage/roms/gba");
 	strcpy(c->screenshotDir, "/storage/roms/screenshots");
-#ifdef __3DS__ /* the SD card: ROMs in sdmc:/gba-ds/roms (or sdmc:/roms/gba) */
-	strcpy(c->romDir, "sdmc:/gba-ds/roms:sdmc:/roms/gba");
-	strcpy(c->screenshotDir, "sdmc:/gba-ds/screenshots");
+#ifdef __3DS__ /* the SD card: ROMs in /gba-ds/roms or /roms/gba (no "sdmc:": the folder list is split at colons) */
+	strcpy(c->romDir, "/gba-ds/roms:/roms/gba");
+	strcpy(c->screenshotDir, "/gba-ds/screenshots");
+	c->abSwap = true; /* SDL's A is the 3DS's right-hand button (confirm), not the bottom one as on ROCKNIX */
 #endif
 	strcpy(c->cheatDir, "/config/retroarch/cheats:/storage/.config/retroarch/cheats");
 	strcpy(c->esConfigDir, "/storage/.config/emulationstation");
