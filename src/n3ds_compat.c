@@ -72,14 +72,22 @@ int posix_spawnp(pid_t* pid, const char* f, const posix_spawn_file_actions_t* fa
 }
 
 /* The New 3DS has four cores; the app runs on core 0, and a thread libctru's pthread_create makes stays on it, sharing it
- * with the game. The app's worker threads (the emulation thread of the frame buffer mode, the map and logo captures, the
- * copies' workers) are made on the spare cores 2 and 3 instead (the way PokeDaisy's 3DS port places its renderer), and
- * the usual way if that fails. libctru's pthread_t is its Thread, so pthread_join and pthread_detach work on them. */
+ * with the game. The worker threads are made on the spare cores 2 and 3 (the way PokeDaisy's 3DS port places its renderer),
+ * each by its role, which the code that starts the thread sets first in n3ds_thread_role:
+ *   0 (the default) background work (map and logo captures, checksums, the copies' workers): core 3, at a lower priority
+ *     than the game's threads, so it can never keep them waiting (a capture on the emulation thread's core held that
+ *     thread up for seconds);
+ *   1 the emulation thread of the frame buffer mode: core 2, which it has to itself;
+ *   2 a thread the game depends on at once (the keeper, which keeps the game and its sound going while a screen is
+ *     presented): core 3, at the game's priority.
+ * The usual pthread_create if that fails. libctru's pthread_t is its Thread, so pthread_join and pthread_detach work. */
+int n3ds_thread_role;
 extern int __real_pthread_create(pthread_t* thread, const pthread_attr_t* attr, void* (*fn)(void*), void* arg);
 #define N3DS_WORKER_STACK (256 * 1024)
 int __wrap_pthread_create(pthread_t* thread, const pthread_attr_t* attr, void* (*fn)(void*), void* arg) {
 	static int isNew = -1;
-	static int next;
+	const int role = n3ds_thread_role;
+	n3ds_thread_role = 0;
 	if (isNew < 0) {
 		bool n = false;
 		isNew = R_SUCCEEDED(APT_CheckNew3DS(&n)) && n ? 1 : 0;
@@ -87,14 +95,13 @@ int __wrap_pthread_create(pthread_t* thread, const pthread_attr_t* attr, void* (
 	if (isNew) {
 		s32 prio = 0x30;
 		svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
-		for (int tries = 0; tries < 2; ++tries) {
-			int core = 2 + (next++ & 1);
-			Thread t = threadCreate((ThreadFunc) (void*) fn, arg, N3DS_WORKER_STACK, prio, core, false);
-			if (t) {
-				fprintf(stderr, "thread: started on core %d\n", core);
-				*thread = (pthread_t) t;
-				return 0;
-			}
+		if (role == 0 && prio + 8 <= 0x3F) prio += 8;
+		const int core = role == 1 ? 2 : 3;
+		Thread t = threadCreate((ThreadFunc) (void*) fn, arg, N3DS_WORKER_STACK, prio, core, false);
+		if (t) {
+			fprintf(stderr, "thread: role %d started on core %d (priority %02X)\n", role, core, (unsigned) prio);
+			*thread = (pthread_t) t;
+			return 0;
 		}
 		fprintf(stderr, "thread: no spare core, started the usual way\n");
 	}

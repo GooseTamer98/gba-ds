@@ -174,6 +174,7 @@ static const MapProfile* swallowProf;
 
 #ifdef __3DS__
 #include <malloc.h>
+extern int n3ds_thread_role; /* n3ds_compat.c: 1 the frame buffer's emulation thread, 2 the keeper, else background work */
 static void n3ds_heap_note(const char* what) {
 	struct mallinfo mi = mallinfo();
 	fprintf(stderr, "heap: %s: %d KB in use, %d KB free in the arena\n", what, (int) (mi.uordblks >> 10), (int) (mi.fordblks >> 10));
@@ -300,6 +301,9 @@ static bool ahead_start(uint32_t keys) {
 	pthread_mutex_lock(&ahead.lock);
 	if (!ahead.started) {
 		ahead.quit = false;
+#ifdef __3DS__
+		n3ds_thread_role = 1;
+#endif
 		ahead.started = pthread_create(&ahead.thread, NULL, ahead_worker, NULL) == 0;
 	}
 	bool ok = ahead.started;
@@ -5094,6 +5098,9 @@ static void keeper_arm(uint32_t keys, SDL_AudioDeviceID audio, int outRate, int 
 	pthread_mutex_lock(&keeper.lock);
 	if (!keeper.started) {
 		keeper.quit = false;
+#ifdef __3DS__
+		n3ds_thread_role = 2;
+#endif
 		keeper.started = pthread_create(&keeper.thread, NULL, keeper_worker, NULL) == 0;
 	}
 	if (keeper.started) {
