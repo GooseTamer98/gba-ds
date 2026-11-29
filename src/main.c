@@ -71,6 +71,17 @@ static void on_crash(int sig) {
 }
 #endif
 
+#ifdef __3DS__
+#include <3ds/types.h>
+#include <3ds/env.h>
+#include <3ds/allocator/linear.h>
+#include <sys/stat.h>
+static void n3ds_exit_note(void) {
+	fprintf(stderr, "exit: heap %u KB, linear free %u KB\n", (unsigned) (envGetHeapSize() >> 10), (unsigned) (linearSpaceFree() >> 10));
+	fflush(stderr);
+}
+#endif
+
 int main(int argc, char** argv) {
 #ifdef __wasi__
 	/* the web player's capture worker: GBADS_CAPTURE_SERVE=CODE, the ROM last,
@@ -103,6 +114,13 @@ int main(int argc, char** argv) {
 	 * files moved there first if it's new: before the log, which goes in it */
 	android_data_setup();
 	android_init_log();
+#endif
+#ifdef __3DS__
+	/* no console on the 3DS: the log goes to the SD card, line by line, so a crash still leaves it */
+	mkdir("sdmc:/gba-ds", 0777);
+	if (freopen("sdmc:/gba-ds/log.txt", "w", stderr)) setvbuf(stderr, NULL, _IOLBF, 0);
+	atexit(n3ds_exit_note);
+	fprintf(stderr, "heap %u KB, linear free %u KB\n", (unsigned) (envGetHeapSize() >> 10), (unsigned) (linearSpaceFree() >> 10));
 #endif
 	fprintf(stderr, "GBA DS %s\n", GBADS_VERSION);
 	Config cfg;
@@ -253,6 +271,7 @@ int main(int argc, char** argv) {
 			ui_game_prepare(&cfg, rom);
 			enum GameExit x;
 			while ((x = game_run(&cfg, rom, true)) == GAME_RELOAD && !uiQuit) fprintf(stderr, "restarting %s\n", rom);
+			fprintf(stderr, "game_run returned %d (uiQuit %d)\n", (int) x, (int) uiQuit);
 			if (x == GAME_QUIT_APP) break;
 		}
 	}
