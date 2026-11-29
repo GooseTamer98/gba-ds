@@ -172,7 +172,23 @@ static float ww_rumble(float level);
 /* profile swallow: the game's keys held back while it matches (set in ss_setup) */
 static const MapProfile* swallowProf;
 
+#ifdef __3DS__
+#include <malloc.h>
+static void n3ds_heap_note(const char* what) {
+	struct mallinfo mi = mallinfo();
+	fprintf(stderr, "heap: %s: %d KB in use, %d KB free in the arena\n", what, (int) (mi.uordblks >> 10), (int) (mi.fordblks >> 10));
+}
+#endif
 static void run_frame(uint32_t keys) {
+#ifdef __3DS__
+	static int heapFrames;
+	++heapFrames;
+	if (heapFrames == 1 || heapFrames == 10 || heapFrames == 60 || heapFrames == 300 || heapFrames == 900) {
+		char w[32];
+		snprintf(w, sizeof(w), "frame %d", heapFrames);
+		n3ds_heap_note(w);
+	}
+#endif
 	if (swallowProf && (keys & swallowProf->swallow.keys) && memprobes_match(swallowProf->swallow.when, 4, &emu)) keys &= ~(uint32_t) swallowProf->swallow.keys;
 	frameKeys = keys;
 	unsigned bugAt = bugFrame & (BUG_LOG - 1);
@@ -5128,6 +5144,10 @@ static void rewind_setup(void) {
 	emu_rewind_deinit();
 	rewindTick = 0;
 	if (!cfg->rewind || !emu.core) return;
+#ifdef __3DS__
+	fprintf(stderr, "rewind: off on the 3DS (its heap is ~40 MB)\n");
+	return;
+#endif
 	int secs = cfg->rewindSeconds < 5 ? 5 : cfg->rewindSeconds > 300 ? 300 : cfg->rewindSeconds;
 	emu_rewind_init(&emu, (size_t) secs * 30);
 	fprintf(stderr, "rewind: %d s (%d states)\n", secs, secs * 30);
