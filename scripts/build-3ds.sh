@@ -25,6 +25,7 @@ if [ ! -d "$DEPS/mgba" ]; then
 fi
 # mGBA's 3DS network-socket file is for its own frontend (needs libctru's socket headers); the core does not use it
 : > "$DEPS/mgba/src/platform/3ds/socket.c"
+: > "$DEPS/mgba/src/gba/sio/dolphin.c"   # Dolphin link cable over sockets: nothing in the app calls it
 cmake -S "$DEPS/mgba" -B "$DEPS/mgba/build-3ds" -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" \
 	"${MGBA_OPTS[@]}" -D3DS=ON -DUSE_LZMA=OFF -DCMAKE_C_FLAGS="-march=armv6k -mtune=mpcore -mfloat-abi=hard -O2 -D_GNU_SOURCE"
 make -C "$DEPS/mgba/build-3ds" -j"$(nproc)" mgba > "$OUT/mgba.log" 2>&1 || { grep -E "error|\*\*\*" "$OUT/mgba.log" | head -30; exit 1; }
