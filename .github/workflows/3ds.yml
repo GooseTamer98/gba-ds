@@ -1,0 +1,23 @@
+# New Nintendo 3DS build (docs/3DS.md): devkitARM in devkitPro's container,
+# since devkitPro isn't reachable from the sessions' own workspace.
+name: 3DS
+
+on:
+  push:
+    branches: ['3ds']
+    paths: ['scripts/build-3ds.sh', 'scripts/mgba-options.sh', 'src/**', '.github/workflows/3ds.yml']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    container: devkitpro/devkitarm:latest
+    steps:
+      - name: Tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq git cmake make python3 > /dev/null
+      - uses: actions/checkout@v5
+      - name: Build
+        run: scripts/build-3ds.sh
