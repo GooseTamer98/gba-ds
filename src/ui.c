@@ -2031,20 +2031,37 @@ void ui_on_shot(void (*fn)(const char* name)) { shotHook = fn; }
 
 #ifdef __3DS__
 /* The 3DS's present converts and copies a whole screen. A screen whose picture didn't change (the logo on the second
- * screen, a paused game) needn't be sent again: a hash of every 7th pixel of its window surface says so, and it is
- * sent anyway every 30 frames in case a change fell between the sampled pixels. */
+ * screen, a menu between two key presses) needn't be sent again: a hash of every pixel of its window surface says so
+ * (exact, so a small change is never held back). A screen that changed on each of the last 8 presents (the game's) isn't
+ * hashed for the next 16: it will have changed. It is sent anyway every 120 frames, as a precaution. */
 static bool n3ds_view_unchanged(int i) {
 	static uint32_t lastHash[2];
-	static int stale[2];
+	static int stale[2], busy[2], skipHash[2];
+	if (skipHash[i] > 0) {
+		--skipHash[i];
+		return false;
+	}
 	SDL_Surface* sf = views[i].win ? SDL_GetWindowSurface(views[i].win) : NULL;
 	if (!sf || !sf->pixels || sf->format->BytesPerPixel != 4) return false;
 	const uint32_t* px = (const uint32_t*) sf->pixels;
 	const size_t n = (size_t) (sf->pitch / 4) * (size_t) sf->h;
-	uint32_t h = 2166136261u;
-	for (size_t k = 0; k < n; k += 7) h = (h ^ px[k]) * 16777619u;
-	if (h == lastHash[i] && ++stale[i] < 30) return true;
+	uint32_t h0 = 2166136261u, h1 = 2166136261u ^ 0x9E3779B9u, h2 = 16777619u, h3 = 0x85EBCA6Bu;
+	size_t k = 0;
+	for (; k + 4 <= n; k += 4) {
+		h0 = (h0 ^ px[k]) * 16777619u;
+		h1 = (h1 ^ px[k + 1]) * 16777619u;
+		h2 = (h2 ^ px[k + 2]) * 16777619u;
+		h3 = (h3 ^ px[k + 3]) * 16777619u;
+	}
+	for (; k < n; ++k) h0 = (h0 ^ px[k]) * 16777619u;
+	const uint32_t h = h0 ^ (h1 * 31u) ^ (h2 * 961u) ^ (h3 * 29791u);
+	if (h == lastHash[i] && ++stale[i] < 120) {
+		busy[i] = 0;
+		return true;
+	}
 	lastHash[i] = h;
 	stale[i] = 0;
+	if (++busy[i] >= 8) busy[i] = 0, skipHash[i] = 16;
 	return false;
 }
 #endif

@@ -177,6 +177,7 @@ static const MapProfile* swallowProf;
 static void n3ds_heap_note(const char* what) {
 	struct mallinfo mi = mallinfo();
 	fprintf(stderr, "heap: %s: %d KB in use, %d KB free in the arena\n", what, (int) (mi.uordblks >> 10), (int) (mi.fordblks >> 10));
+	fflush(stderr);
 }
 #endif
 #ifdef __3DS__

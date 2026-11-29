@@ -100,4 +100,12 @@ int __wrap_pthread_create(pthread_t* thread, const pthread_attr_t* attr, void* (
 	}
 	return __real_pthread_create(thread, attr, fn, arg);
 }
+
+/* assert() and friends end in abort(): the log's last lines (the assertion's message) are written first */
+extern void __real_abort(void);
+void __wrap_abort(void) {
+	fflush(stderr);
+	__real_abort();
+	for (;;) {}
+}
 #endif

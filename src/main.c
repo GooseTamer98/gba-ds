@@ -125,7 +125,11 @@ int main(int argc, char** argv) {
 	FILE* logf = freopen("sdmc:/gba-ds/log.txt", "w", stderr);
 	int logErr = errno;
 	if (!logf) logf = freopen("sdmc:/gba-ds-log.txt", "w", stderr); /* the folder couldn't be made: the card's root */
-	if (logf) setvbuf(stderr, NULL, _IOLBF, 0);
+	/* the log is kept in memory and written to the card in blocks: a write to the card can stall for tens of ms, a hitch in the game
+	 * each time a line was written line by line; it is flushed when a game starts and ends, at a few counted frames, at exit and
+	 * when the app aborts (n3ds_compat.c) */
+	static char logBuf[16384];
+	if (logf) setvbuf(stderr, logBuf, _IOFBF, sizeof(logBuf));
 	FILE* boot = fopen("sdmc:/gba-ds-boot.txt", "w"); /* says what the lines above did, even when no log could be made */
 	if (boot) {
 		fprintf(boot, "GBA DS %s (3DS)\nmkdir sdmc:/gba-ds: %d (errno %d)\nlog in the folder: %s (errno %d)\nlog at all: %s\n", GBADS_VERSION, mkRes,
@@ -288,10 +292,16 @@ int main(int argc, char** argv) {
 		char rom[1024];
 		while (!uiQuit && library_run(&cfg, rom, sizeof(rom))) {
 			fprintf(stderr, "starting %s\n", rom);
+#ifdef __3DS__
+			fflush(stderr); /* (the log is in memory: this line is on the card before the game starts) */
+#endif
 			ui_game_prepare(&cfg, rom);
 			enum GameExit x;
 			while ((x = game_run(&cfg, rom, true)) == GAME_RELOAD && !uiQuit) fprintf(stderr, "restarting %s\n", rom);
 			fprintf(stderr, "game_run returned %d (uiQuit %d)\n", (int) x, (int) uiQuit);
+#ifdef __3DS__
+			fflush(stderr);
+#endif
 			if (x == GAME_QUIT_APP) break;
 		}
 	}

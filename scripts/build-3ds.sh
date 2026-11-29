@@ -145,7 +145,7 @@ if [ "$appfail" = 0 ]; then
 	for f in main config i18n i18n_data font ui library mapper hotkeys folderpick game paths image brand_data bezel bezel_logo \
 	         cheats esinteg textfont pixfont fonts_data ra http sha256 widedl update clocks upscale upscale_shaders; do APPOBJ="$APPOBJ $OUT/$f.o"; done
 	MODOBJ=$(ls "$OUT"/{workers,twins,toggle,second,hud,rgba,emu,patch,mapcap,profiles,logo_masks,climb,logo}.o)
-	if "$CC" -specs=3dsx.specs -Wl,--wrap=pthread_create -march=armv6k -mtune=mpcore -mfloat-abi=hard -o "$OUT/gba-ds.elf" $APPOBJ $MODOBJ "$OUT"/libs/*.o \
+	if "$CC" -specs=3dsx.specs -Wl,--wrap=pthread_create -Wl,--wrap=abort -march=armv6k -mtune=mpcore -mfloat-abi=hard -o "$OUT/gba-ds.elf" $APPOBJ $MODOBJ "$OUT"/libs/*.o \
 		"$DEPS/mgba/build-3ds/libmgba.a" -L"$PREFIX/lib" -L"$DEVKITPRO/libctru/lib" -lSDL2main -lSDL2 -lctru -lm > "$OUT/link.log" 2>&1; then
 		echo "link ok"
 		3dsxtool "$OUT/gba-ds.elf" "$OUT/gba-ds.3dsx" && echo "3dsx: $(ls -l "$OUT/gba-ds.3dsx")"
