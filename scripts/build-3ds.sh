@@ -47,7 +47,7 @@ fail=0
 for f in src/workers.c src/twins.c src/toggle.c src/second.c src/hud.c src/rgba.c \
          src/emu.c src/patch.c src/mapcap.c src/profiles.c src/logo_masks.c src/climb.c src/logo.c; do
 	if "$CC" -std=gnu11 -O2 -march=armv6k -mtune=mpcore -mfloat-abi=hard -D__3DS__ -D_GNU_SOURCE \
-		-DGBADS_VERSION="\"$VER\"" $DEFS -I"$DEPS/mgba/include" -I"$DEPS/mgba/build-3ds/include" \
+		-DGBADS_VERSION="\"$VER\"" $DEFS -I"$DEVKITPRO/libctru/include" -I"$DEPS/mgba/include" -I"$DEPS/mgba/build-3ds/include" \
 		-Ithird_party/rzstd/include -Wall -Wno-unused-parameter -c "$f" -o "$OUT/$(basename "$f" .c).o" 2> "$OUT/$(basename "$f" .c).log"; then
 		echo "ok    $f"
 	else

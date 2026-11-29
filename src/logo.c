@@ -14,7 +14,9 @@
 #include <string.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
+#ifndef __3DS__
 #include <sys/syscall.h>
+#endif
 #include <unistd.h>
 
 #pragma GCC diagnostic push
@@ -476,7 +478,9 @@ static void* worker(void* arg) {
 	(void) arg;
 	/* background work: let the game (and its audio) have the CPU first */
 #ifndef __wasi__
+#ifndef __3DS__ /* Linux: this worker thread runs at a lower priority; the 3DS has no such call */
 	setpriority(PRIO_PROCESS, (id_t) syscall(SYS_gettid), 19);
+#endif
 #endif
 #ifdef __ANDROID__
 	android_pin_worker_thread("logo extraction");
