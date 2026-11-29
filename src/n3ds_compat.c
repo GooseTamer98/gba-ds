@@ -9,6 +9,10 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+/* libctru gives the main thread a stack of __stacksize__ bytes, carved out of the heap (default 32 KB). The PNG decoder
+ * (stb_image, the app's artwork) alone needs more than that: the first test build ran off the bottom of it. */
+unsigned int __stacksize__ = 1024 * 1024;
+
 char* dirname(char* path) {
 	static char dot[] = ".";
 	if (!path || !*path) return dot;
