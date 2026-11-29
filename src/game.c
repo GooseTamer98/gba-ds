@@ -7112,7 +7112,7 @@ static enum GameExit game_run_inner(Config* c, const char* rom, bool fromLibrary
 		if (btn_released(modBtn)) {
 			if (comboUsed && !ffModUsed) suppress_held(); /* (not after hotkey + R2: the game had them) */
 			else if (!menuOpen && modIsGame) modPulse = 4; /* tapped alone: the game gets it */
-			else if (!menuOpen && modBtn == B_L3) bar_toggle();
+			else if (!menuOpen && (modBtn == B_L3 || modBtn == B_L2 || modBtn == B_R2)) bar_toggle(); /* (tapped alone: the quick bar) */
 			comboUsed = ffModUsed = false;
 		}
 		if (done) break;

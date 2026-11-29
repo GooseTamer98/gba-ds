@@ -115,4 +115,36 @@ void __wrap_abort(void) {
 	__real_abort();
 	for (;;) {}
 }
+
+/* A picture the app drew (RGBA8888, w x h, stride in pixels) onto a 3DS screen: screen 0 the top, 1 the bottom. The 3DS keeps its
+ * screens turned a quarter, so the copy writes 8 rows of the picture at a time as one 8-pixel run of a framebuffer column (every
+ * cache line written whole); the same copy as SDL's 3DS present uses (scripts/build-3ds.sh), without SDL's window. */
+void n3ds_present_surface(int screen, const uint32_t* src, int sw, int sh, int stride) {
+	const gfxScreen_t scr = screen ? GFX_BOTTOM : GFX_TOP;
+	u16 fw = 0, fh = 0;
+	u32* dest = (u32*) gfxGetFramebuffer(scr, GFX_LEFT, &fw, &fh);
+	if (!dest) return;
+	const int dw = fw, rows = dw < sh ? dw : sh, cols = (int) fh < sw ? (int) fh : sw;
+	int y0 = 0;
+	for (; y0 + 8 <= rows; y0 += 8) {
+		const u32* s = src + (size_t) y0 * stride;
+		u32* d = dest + (dw - 1 - y0 - 7);
+		for (int x = 0; x < cols; ++x) {
+			u32* o = d + (size_t) dw * x;
+			o[7] = s[x];
+			o[6] = s[x + stride];
+			o[5] = s[x + 2 * stride];
+			o[4] = s[x + 3 * stride];
+			o[3] = s[x + 4 * stride];
+			o[2] = s[x + 5 * stride];
+			o[1] = s[x + 6 * stride];
+			o[0] = s[x + 7 * stride];
+		}
+	}
+	for (int y = y0; y < rows; ++y) {
+		for (int x = 0; x < cols; ++x) dest[dw - y - 1 + (size_t) dw * x] = src[x + (size_t) y * stride];
+	}
+	GSPGPU_FlushDataCache(dest, (u32) fw * fh * 4);
+	gfxScreenSwapBuffers(scr, false);
+}
 #endif

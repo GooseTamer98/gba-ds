@@ -40,10 +40,14 @@ void ui_stick_dpad(bool on) {
 }
 
 /* Retained views (below): Android's, and a leased panel's on Linux */
-#if defined(__ANDROID__) || defined(GBADS_DRM_LEASE)
+#if defined(__ANDROID__) || defined(GBADS_DRM_LEASE) || defined(__3DS__)
 #define UI_RETAINED 1
 #else
 #define UI_RETAINED 0
+#endif
+
+#ifdef __3DS__
+void n3ds_present_surface(int screen, const uint32_t* px, int w, int h, int stride); /* n3ds_compat.c */
 #endif
 
 View views[2];
@@ -657,6 +661,28 @@ bool ui_init(Config* c, bool wantDual) {
 		    !create_view(&views[1], 1, "GBA DS map", true, 720, 480)) {
 			return false;
 		}
+#ifdef __3DS__
+		/* Each screen is drawn into a surface of its own by a software renderer, and only when what it shows changed (the
+		 * retained views, below: the second screen's map or logo costs nothing on most frames), then put on the 3DS's
+		 * screen by n3ds_present_surface (n3ds_compat.c). The windows stay for the input events. */
+		for (int i = 0; i < 2; ++i) {
+			int sw = 0, sh = 0;
+			SDL_GetRendererOutputSize(views[i].ren, &sw, &sh);
+			SDL_Surface* sf = sw > 0 && sh > 0 ? SDL_CreateRGBSurfaceWithFormat(0, sw, sh, 32, SDL_PIXELFORMAT_RGBA8888) : NULL;
+			SDL_Renderer* swr = sf ? SDL_CreateSoftwareRenderer(sf) : NULL;
+			if (!swr) {
+				fprintf(stderr, "3DS screen %d: no surface renderer (%s): drawn the usual way\n", i, SDL_GetError());
+				if (sf) SDL_FreeSurface(sf);
+				continue;
+			}
+			SDL_DestroyRenderer(views[i].ren);
+			views[i].ren = swr;
+			views[i].surf = sf;
+			views[i].retained = true;
+			SDL_SetRenderDrawBlendMode(swr, SDL_BLENDMODE_BLEND);
+			fprintf(stderr, "3DS screen %d: %dx%d, drawn when it changes\n", i, sw, sh);
+		}
+#endif
 	} else {
 		nViews = 1;
 		bool single = !strcmp(cfg->layout, "single");
@@ -2129,7 +2155,11 @@ void ui_present(void) {
 			 * put on the panel when the panel can take it */
 			bool drawn = sw_render(i);
 			if (drawn) lastRedraws |= 1 << i;
+#ifdef __3DS__
+			if (drawn && views[i].surf) n3ds_present_surface(i, (const uint32_t*) views[i].surf->pixels, views[i].surf->w, views[i].surf->h, views[i].surf->pitch / 4);
+#else
 			drmlease_present(views[i].surf, drawn);
+#endif
 		}
 #endif
 		lastPresentMs[i] = (double) (SDL_GetPerformanceCounter() - vt0) * 1000.0 / (double) SDL_GetPerformanceFrequency();
