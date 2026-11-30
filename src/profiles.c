@@ -1046,8 +1046,12 @@ static uint32_t ft_virt(Emu* e, uint32_t addr) {
 	 * one once the battle's won) */
 	/* (the scene's word is a pointer into EWRAM while one plays; else 0,
 	 * or in some battles a stray byte: Japan's read 0x80 in one) */
+	/* (a town's Pub, Shop or Prison reads in a battle too, and its mode byte, FT_MODE_TOWN: but a later
+	 * battle can read that byte too (the story's count has climbed to it), so it only counts while the
+	 * screen isn't the battle map or a Status) */
+	uint16_t bg0 = emu_read16(e, 0x04000008);
 	bool in = emu_read8(e, FT_IN_BATTLE) == 1 && (emu_read32(e, FT_SCENE_(e)) >> 24) != 0x02 &&
-	          emu_read8(e, FT_MODE_(e)) != FT_MODE_TOWN; /* (a town's Pub, Shop or Prison reads in a battle too) */
+	          (emu_read8(e, FT_MODE_(e)) != FT_MODE_TOWN || bg0 == FT_MAP_CNT || bg0 == FT_STATUS_CNT);
 	if (addr == FT_V_BATTLE) return in;
 	if (addr == FT_V_TURN) {
 		if (!in) return 0;

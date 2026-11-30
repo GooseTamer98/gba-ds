@@ -621,9 +621,7 @@ static const char* pageNames[N_PAGES] = { "Game", N_("Display"), "Screens", "Con
  * button says "Are You Sure?" (and the note what happens); chosen again,
  * it's done. Another page, another button or closing the menu calls it off. */
 static int armedItem = -1;
-#ifdef __3DS__
 static void show_hud(const uint32_t* canvas);
-#endif
 static void rebuild_textures(void);
 static void commit_current(const char* key);
 static bool confirm_item(int item) {

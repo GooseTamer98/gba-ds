@@ -37,6 +37,8 @@ The first version (v1.2-v1.3.1: the game's dialogue, menus and banners moved to 
 
 ## Not covered yet
 
+- A battle later in the story whose mode byte reads 60 (a town's Pub, Shop or Prison value) was taken for a town and showed the logo (the owner's State Saver state, Nov 30, 2026, Xia's Status). The town check now only counts while BG0 isn't the battle map's or a Status's. Pubs, Shops and Prisons haven't been rerun after this.
+
 - Europe is checked on its first battle (the snowball fight) and the logo; its later battles, the world map's Laws, Status pages and the Pub haven't been run.
 - Clan battles and jail, Totema battles, the final battles and the ending: not reached.
 - Link play (exchanging units, two-player missions) needs a link cable: not tried.
