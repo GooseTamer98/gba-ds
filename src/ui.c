@@ -4065,13 +4065,25 @@ static int text_width(int font, int capPx, const char* text) {
 	return w;
 }
 
+/* Text no smaller than CAP_MIN pixels tall in capitals (the 3DS's 400x240 / 320x240 screens: the game
+ * list's hints came out 4 pixels, too small to read) */
+static int cap_fit(int capPx) {
+#ifdef __3DS__
+	const int capMin = 7;
+#else
+	const int capMin = 0;
+#endif
+	return capPx > 0 && capPx < capMin ? capMin : capPx;
+}
+
 int ui_font_width(int font, int capPx, const char* text) {
-	return text_width(font, capPx, tr(text));
+	return text_width(font, cap_fit(capPx), tr(text));
 }
 
 /* Text as it is: ui_font_text (what the interface says: translated) and
  * ui_title_block (a game's title: the player's own) both end here. */
 static void font_text_raw(int screen, int font, int x, int cy, int capPx, const char* text, SDL_Color c, int align) {
+	capPx = cap_fit(capPx);
 	if (!text || !text[0] || capPx <= 0) return;
 	c = key_text_color(screen, x, cy, c);
 	RECORD(screen, OP_LABEL) {
@@ -4153,7 +4165,7 @@ void ui_title_block(int screen, SDL_Rect area, const char* text, int capMax, SDL
 
 int ui_label_width(int screen, int capPx, const char* text) {
 	(void) screen;
-	return text_width(TF_BOLD, capPx, tr(text));
+	return text_width(TF_BOLD, cap_fit(capPx), tr(text));
 }
 
 void ui_label(int screen, int cx, int cy, int capPx, const char* text, SDL_Color c) {
@@ -4215,6 +4227,7 @@ static int piece_end(const char* p, int n) {
 }
 
 static int wrap_impl(int screen, int font, int x, int y, int width, int capPx, const char* text, SDL_Color c, int narrowY, int narrowW, bool draw) {
+	capPx = cap_fit(capPx);
 	int lineH = capPx * 2, fullW = width;
 	char line[512];
 	const char* p = tr(text); /* (the lines below are drawn as they are) */
