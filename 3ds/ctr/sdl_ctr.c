@@ -188,6 +188,19 @@ SDL_Surface* SDL_DuplicateSurface(SDL_Surface* s) {
 	return d;
 }
 
+SDL_Surface* SDL_ConvertSurfaceFormat(SDL_Surface* s, Uint32 format, Uint32 flags) {
+	(void) flags;
+	SDL_Surface* d = s ? SDL_CreateRGBSurfaceWithFormat(0, s->w, s->h, 32, format) : NULL;
+	if (!d) return NULL;
+	bool swap = s->format->format != format; /* (ARGB <-> ABGR: red and blue trade places) */
+	for (int y = 0; y < s->h; ++y) {
+		const Uint32* a = (const Uint32*) ((const Uint8*) s->pixels + y * s->pitch);
+		Uint32* b = (Uint32*) ((Uint8*) d->pixels + y * d->pitch);
+		for (int x = 0; x < s->w; ++x) b[x] = swap ? (a[x] & 0xFF00FF00u) | (a[x] >> 16 & 0xFF) | (a[x] & 0xFF) << 16 : a[x];
+	}
+	return d;
+}
+
 Uint32 SDL_MapRGBA(const SDL_PixelFormat* f, Uint8 r, Uint8 g, Uint8 b, Uint8 a) {
 	if (f->format == SDL_PIXELFORMAT_ARGB8888) return (Uint32) a << 24 | (Uint32) r << 16 | (Uint32) g << 8 | b;
 	return (Uint32) a << 24 | (Uint32) b << 16 | (Uint32) g << 8 | r;

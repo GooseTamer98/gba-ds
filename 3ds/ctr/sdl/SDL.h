@@ -94,6 +94,7 @@ typedef struct SDL_Surface {
 	bool ownsPixels;
 } SDL_Surface;
 SDL_Surface* SDL_CreateRGBSurfaceWithFormat(Uint32 flags, int w, int h, int depth, Uint32 format);
+SDL_Surface* SDL_ConvertSurfaceFormat(SDL_Surface* s, Uint32 format, Uint32 flags);
 SDL_Surface* SDL_CreateRGBSurfaceWithFormatFrom(void* pixels, int w, int h, int depth, int pitch, Uint32 format);
 void SDL_FreeSurface(SDL_Surface* s);
 SDL_Surface* SDL_DuplicateSurface(SDL_Surface* s);

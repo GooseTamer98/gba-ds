@@ -2498,6 +2498,10 @@ static void curve_setup(const SDL_Rect* area, int w, int h) {
 
 /* tex (all of it) onto dst: as SDL_RenderCopy, or through the curve */
 static void put_pic(SDL_Renderer* ren, SDL_Texture* tex, const SDL_Rect* dst) {
+#ifdef __3DS__
+	SDL_RenderCopy(ren, tex, NULL, dst); /* (no geometry on the 3DS's SDL layer: the curve is off) */
+	return;
+#else
 	if (!curveAxis) {
 		SDL_RenderCopy(ren, tex, NULL, dst);
 		return;
@@ -2526,6 +2530,7 @@ static void put_pic(SDL_Renderer* ren, SDL_Texture* tex, const SDL_Rect* dst) {
 		q[3] = 2 * i + 1, q[4] = 2 * i + 3, q[5] = 2 * i + 2;
 	}
 	if (SDL_RenderGeometry(ren, tex, vx, (CURVE_STEPS + 1) * 2, idx, CURVE_STEPS * 6) < 0) SDL_RenderCopy(ren, tex, NULL, dst);
+#endif
 }
 
 /* --- the curve on SDL's software renderer (the web build, regress runs):
