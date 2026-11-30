@@ -80,6 +80,11 @@ typedef struct Emu {
 	 * frames don't run, so whatever the capture waits for gives up at
 	 * once; emu_cancelled says so, so it keeps nothing of that run */
 	volatile bool* cancel;
+	/* Pacing (the 3DS app: where a frame costs more than a refresh): the game's own frames, when too slow, leave some
+	 * pictures undrawn so the game and its sound keep their speed (emu_frame decides, from what a drawn frame costs) */
+	bool paceDraw;
+	double paceMs; /* a drawn frame's cost, averaged */
+	int paceSince; /* frames since one went undrawn */
 } Emu;
 
 /* savePath may be NULL (no battery save attached). */

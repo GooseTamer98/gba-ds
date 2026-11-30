@@ -6401,6 +6401,9 @@ static enum GameExit game_run_inner(Config* c, const char* rom, bool fromLibrary
 		ui_osd("Couldn't load the game");
 		return fromLibrary ? GAME_TO_LIBRARY : GAME_QUIT_APP;
 	}
+#ifdef __3DS__
+	emu.paceDraw = true; /* (frames cost more than a refresh here: see emu_frame) */
+#endif
 	sun_load();
 	profile_set_rom(emu.gameCode, emu.romCrc); /* (a known colour patch: the profile's colours as it draws them) */
 	{

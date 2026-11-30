@@ -10,6 +10,7 @@
 #include <mgba/internal/gba/cart/gpio.h>
 #undef GBA_H
 #include "emu.h"
+#include <time.h>
 
 #include <mgba/core/core.h>
 #include <mgba/core/cheats.h>
@@ -776,7 +777,28 @@ void emu_frame(Emu* e, uint32_t keys) {
 	if (emu_cancelled(e)) return;
 	++e->frames;
 	e->core->setKeys(e->core, keys);
-	e->core->runFrame(e->core);
+	if (e->paceDraw) {
+		/* A drawn frame costing more than a refresh (16.7 ms): every third picture is left undrawn, every second past
+		 * 19 ms (the renderer still gets every write: the next picture is right; about half a frame's work saved). The
+		 * cost is measured on drawn frames only. */
+		struct GBA* gba = gba_of(e);
+		struct timespec t0, t1;
+		clock_gettime(CLOCK_MONOTONIC, &t0);
+		bool skip = gba && ((e->paceMs > 19.0 && e->paceSince >= 1) || (e->paceMs > 15.5 && e->paceSince >= 2));
+		if (skip) gba->video.frameskipCounter = 1;
+		e->core->runFrame(e->core);
+		if (skip) gba->video.frameskipCounter = 0;
+		clock_gettime(CLOCK_MONOTONIC, &t1);
+		if (skip) {
+			e->paceSince = 0;
+		} else {
+			double ms = (double) (t1.tv_sec - t0.tv_sec) * 1000.0 + (double) (t1.tv_nsec - t0.tv_nsec) / 1e6;
+			e->paceMs = e->paceMs ? e->paceMs * 0.9 + ms * 0.1 : ms;
+			++e->paceSince;
+		}
+	} else {
+		e->core->runFrame(e->core);
+	}
 	if (e->sgbFb) gb_border_hide_default(e);
 	if (e->sgbFb && e->fb) { /* (GB-12) the game's window into the frame, where it is without a border: everything else works on that */
 		for (int y = 0; y < e->picH; ++y) {
