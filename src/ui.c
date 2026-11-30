@@ -1856,6 +1856,37 @@ static bool sw_render(int v) {
 		rv->state = 2;
 		return false;
 	}
+#ifdef __3DS__
+	{
+		/* (for the log: what made this view redraw: the first op that differs from the last drawn frame's) */
+		static DrawOp* prev[2];
+		static int prevN[2], prevCap[2], dumps[2];
+		if (dumps[v] < 40 && ret[v].draws >= 0) {
+			int d = -1, n = rv->nOps < prevN[v] ? rv->nOps : prevN[v];
+			for (int i = 0; i < n && d < 0; ++i) {
+				if (memcmp(&rv->ops[i], &prev[v][i], sizeof(DrawOp))) d = i;
+			}
+			if (d < 0 && rv->nOps != prevN[v]) d = n;
+			if (d >= 0 || sig == rv->lastSig) {
+				++dumps[v];
+				if (d >= 0 && d < rv->nOps) {
+					const DrawOp* o = &rv->ops[d];
+					const DrawOp* q = d < prevN[v] ? &prev[v][d] : NULL;
+					fprintf(stderr, "3DS redraw, view %d: %d ops (was %d), op %d differs: kind %d tex %p ver %u (was %u) a %d b %d c %d d %d (was %d %d %d %d) r %d,%d,%d,%d col %d,%d,%d,%d text '%.24s'\n",
+					        v, rv->nOps, prevN[v], d, o->kind, (void*) o->texv, o->texVer, q ? q->texVer : 0, o->a, o->b, o->c, o->d,
+					        q ? q->a : 0, q ? q->b : 0, q ? q->c : 0, q ? q->d : 0, o->r.x, o->r.y, o->r.w, o->r.h, o->col.r, o->col.g, o->col.b, o->col.a, o->text);
+				} else {
+					fprintf(stderr, "3DS redraw, view %d: %d ops (was %d), ops equal: the settings or the once-a-second redraw\n", v, rv->nOps, prevN[v]);
+				}
+			}
+		}
+		if (rv->nOps > prevCap[v]) {
+			DrawOp* np = realloc(prev[v], sizeof(DrawOp) * rv->nOps);
+			if (np) prev[v] = np, prevCap[v] = rv->nOps;
+		}
+		if (rv->nOps <= prevCap[v]) memcpy(prev[v], rv->ops, sizeof(DrawOp) * rv->nOps), prevN[v] = rv->nOps;
+	}
+#endif
 	Uint64 t0 = SDL_GetPerformanceCounter();
 	SDL_Renderer* ren = views[v].ren;
 	int vpY = 0; /* the second screen's viewport's top, in the game window's coordinates */
