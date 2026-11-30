@@ -76,3 +76,28 @@ jobs:
           name: gba-ds-3ds-cia
           path: gba-ds.cia
           if-no-files-found: error
+  armgba-reference:
+    # ratherDashing's armGBA-3DS (armGBA's own 3DS app, built from its repo at a pinned commit; not part of GBA DS and
+    # not linked with it: it carries Gambatte, which is GPL 2 only): to see on the console how fast armGBA runs a game
+    # GBA DS runs on mGBA. A failure here is only this job's.
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    timeout-minutes: 30
+    container: devkitpro/devkitarm:latest
+    steps:
+      - name: Tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq git make > /dev/null
+      - name: Build armGBA-3DS
+        run: |
+          git clone -q https://github.com/ratherDashing/armGBA armgba
+          cd armgba
+          git checkout -q 19b2269236f0f84204d2ca14e381e2a34260baff
+          make -C platform/3ds -j2
+          ls -l platform/3ds/*.3dsx
+      - uses: actions/upload-artifact@v4
+        with:
+          name: armgba-3ds-reference
+          path: armgba/platform/3ds/armGBA-3DS.3dsx
+          if-no-files-found: error
