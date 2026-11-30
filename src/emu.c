@@ -557,6 +557,11 @@ bool emu_open(Emu* e, const char* romPath, const char* savePath, bool audio) {
 	mCoreInitConfig(e->core, NULL);
 	struct mCoreOptions opts = { .useBios = false, .volume = 0x100, .audioBuffers = 1024 };
 	mCoreConfigLoadDefaults(&e->core->config, &opts);
+#ifdef __3DS__
+	/* mGBA's own idle-loop detection: a game waiting for the next frame in a loop costs no CPU time (the 3DS's ARM11 is
+	 * the limit here; "remove" is what runs elsewhere: only the loops mGBA knows by game) */
+	mCoreConfigSetDefaultValue(&e->core->config, "idleOptimization", "detect");
+#endif
 	if (e->platform == mPLATFORM_GB) {
 		/* A Game Boy or Game Boy Color game as the GBA itself played it (issue #77): on the GBA's
 		 * Game Boy Color hardware (AGB), whatever the cartridge (not as a plain DMG, and not as a

@@ -38,7 +38,7 @@ b = s.index('\tromBuffer = malloc(0x01000000);')
 open(p, 'w').write(s[:a] + s[b:])
 PY
 cmake -S "$DEPS/mgba" -B "$DEPS/mgba/build-3ds" -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" \
-	"${MGBA_OPTS[@]}" -D3DS=ON -DUSE_LZMA=OFF -DCMAKE_C_FLAGS="-march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft -fomit-frame-pointer -fwrapv -mword-relocations -O2 -D_GNU_SOURCE"
+	"${MGBA_OPTS[@]}" -D3DS=ON -DUSE_LZMA=OFF -DCMAKE_C_FLAGS="-march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft -fomit-frame-pointer -fwrapv -mword-relocations -O3 -D_GNU_SOURCE"
 make -C "$DEPS/mgba/build-3ds" -j"$(nproc)" mgba zlibstatic > "$OUT/mgba.log" 2>&1 || { grep -E "error|\*\*\*" "$OUT/mgba.log" | head -30; exit 1; }
 
 # SDL2 with the N3DS backend (SDL 2.28 and later)
