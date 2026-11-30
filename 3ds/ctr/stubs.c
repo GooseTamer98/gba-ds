@@ -83,3 +83,29 @@ int http_get(const char* url, const char* userAgent, int timeoutSec, const char*
 	if (err && errSize) snprintf(err, errSize, "no network on the 3DS");
 	return -1;
 }
+
+/* POSIX getline, which devkitARM's newlib lacks (the bug report's log tail) */
+#include <stdlib.h>
+#include <sys/types.h>
+ssize_t getline(char** line, size_t* cap, FILE* f) {
+	size_t n = 0;
+	int c;
+	if (!line || !cap || !f) return -1;
+	if (!*line || *cap < 2) {
+		char* p = realloc(*line, 128);
+		if (!p) return -1;
+		*line = p, *cap = 128;
+	}
+	while ((c = fgetc(f)) != EOF) {
+		if (n + 2 > *cap) {
+			char* p = realloc(*line, *cap * 2);
+			if (!p) return -1;
+			*line = p, *cap *= 2;
+		}
+		(*line)[n++] = (char) c;
+		if (c == '\n') break;
+	}
+	if (!n) return -1;
+	(*line)[n] = 0;
+	return (ssize_t) n;
+}

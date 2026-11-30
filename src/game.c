@@ -36,6 +36,10 @@ extern void web_sleep(unsigned ms) __attribute__((import_module("env"), import_n
 #include <pthread.h>
 #include <stdarg.h>
 #include <stdio.h>
+#ifdef __3DS__
+#include <sys/types.h>
+ssize_t getline(char** line, size_t* cap, FILE* f); /* (devkitARM's newlib has none: 3ds/ctr/stubs.c) */
+#endif
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
