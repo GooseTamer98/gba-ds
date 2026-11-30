@@ -132,3 +132,7 @@ bool widedl_fetch(const WideEntry* e, const char* dir, char* err, size_t errSize
 	if (err && errSize) snprintf(err, errSize, "no network on the 3DS");
 	return false;
 }
+
+/* WarioWare: Twisted's Linux sensor read: no sensors here (its profile reads the 3DS's gyro elsewhere or not at all) */
+#include <unistd.h>
+ssize_t pread(int fd, void* buf, size_t n, off_t off) { (void) fd, (void) buf, (void) n, (void) off; return -1; }
