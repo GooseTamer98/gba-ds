@@ -287,7 +287,24 @@ static void* ahead_worker(void* arg) {
 		if (ahead.quit) break;
 		uint32_t keys = ahead.keys;
 		pthread_mutex_unlock(&ahead.lock);
+#ifdef __3DS__
+		Uint64 emuT0 = SDL_GetPerformanceCounter();
+#endif
 		run_frame(keys);
+#ifdef __3DS__
+		{
+			/* every 300 frames: what the emulation thread's frame really cost (the game's own, 16.7 ms to keep 60 fps) */
+			static double sum, worst;
+			static int cnt;
+			double ms = (double) (SDL_GetPerformanceCounter() - emuT0) * 1000.0 / (double) SDL_GetPerformanceFrequency();
+			sum += ms;
+			if (ms > worst) worst = ms;
+			if (++cnt == 300) {
+				fprintf(stderr, "emulation thread: 300 frames, %.1f ms each on average, slowest %.1f ms\n", sum / cnt, worst);
+				sum = worst = 0, cnt = 0;
+			}
+		}
+#endif
 		pthread_mutex_lock(&ahead.lock);
 		ahead.busy = false;
 		pthread_cond_broadcast(&ahead.cond);
