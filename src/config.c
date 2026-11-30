@@ -72,9 +72,6 @@ void config_defaults(Config* c) {
 	c->audioAuto = true;
 	c->keepSound = true;
 	c->ffSpeed = 3;
-	#ifdef __3DS__
-	c->ffMute = 1;
-#endif
 #ifdef __3DS__
 	c->renderWorkers = 2; /* (timed on a New 3DS: Mario Kart's races faster on two) */
 #else
@@ -252,7 +249,6 @@ static bool set_option(Config* c, const char* key, const char* val) {
 	BOOL("sway", sway)
 	INT("audio_latency", audioLatency)
 	INT("ff_speed", ffSpeed)
-	INT("ff_mute", ffMute)
 	INT("render_workers", renderWorkers)
 	BOOL("fast_forward", fastForward)
 	BOOL("ff_mute", ffMute)
