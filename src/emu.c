@@ -10,7 +10,6 @@
 #include <mgba/internal/gba/cart/gpio.h>
 #undef GBA_H
 #include "emu.h"
-#include <time.h>
 
 #include <mgba/core/core.h>
 #include <mgba/core/cheats.h>
@@ -336,6 +335,8 @@ uint8_t* emu_rom_read_played(const char* path, size_t* size, int* patch, char* p
 	return rom;
 }
 
+int emuRenderWorkers = 1;
+bool emuHiddenCopy;
 /* The game cartridge's sun sensor (Boktai): there's none on the device, so
  * the sunlight the games are given is a setting (solar_level, 0-10, as
  * mGBA's own levels). Every core reads it: the game, the hidden copies, the
@@ -529,11 +530,6 @@ void emu_set_gyro(Emu* e, int32_t value) {
 
 static void gb_border_snapshot(Emu* e);
 
-static bool threadedVideoNext;
-void emu_set_threaded_video(bool on) {
-	threadedVideoNext = on;
-}
-
 bool emu_open(Emu* e, const char* romPath, const char* savePath, bool audio) {
 	memset(e, 0, sizeof(*e));
 	mLogSetDefaultLogger(&quietLogger);
@@ -560,17 +556,10 @@ bool emu_open(Emu* e, const char* romPath, const char* savePath, bool audio) {
 		}
 	}
 	mCoreInitConfig(e->core, NULL);
-	struct mCoreOptions opts = { .useBios = false, .volume = 0x100, .audioBuffers = 1024 };
+	/* GBADS_BIOS=<a GBA BIOS> (tests: the same BIOS on libmgba and armGBA, 3ds/test/dualrun.py) */
+	const char* biosFile = getenv("GBADS_BIOS");
+	struct mCoreOptions opts = { .useBios = biosFile != NULL, .skipBios = true, .volume = 0x100, .audioBuffers = 1024 };
 	mCoreConfigLoadDefaults(&e->core->config, &opts);
-#ifdef __3DS__
-	if (threadedVideoNext && e->platform == mPLATFORM_GBA) {
-		mCoreConfigSetDefaultIntValue(&e->core->config, "threadedVideo", 1);
-		mCoreConfigSetDefaultIntValue(&e->core->config, "threadedVideo.flushScanline", 0); /* (as mGBA's own 3DS app: no flush at each scanline) */
-	}
-	/* mGBA's own idle-loop detection: a game waiting for the next frame in a loop costs no CPU time (the 3DS's ARM11 is
-	 * the limit here; "remove" is what runs elsewhere: only the loops mGBA knows by game) */
-	mCoreConfigSetDefaultValue(&e->core->config, "idleOptimization", "detect");
-#endif
 	if (e->platform == mPLATFORM_GB) {
 		/* A Game Boy or Game Boy Color game as the GBA itself played it (issue #77): on the GBA's
 		 * Game Boy Color hardware (AGB), whatever the cartridge (not as a plain DMG, and not as a
@@ -604,6 +593,10 @@ bool emu_open(Emu* e, const char* romPath, const char* savePath, bool audio) {
 		mCoreConfigSetDefaultIntValue(&e->core->config, "sgb.borders", e->gbBorder ? 1 : 0);
 	}
 	mCoreLoadConfig(e->core);
+	if (biosFile) {
+		struct VFile* bf = VFileOpen(biosFile, O_RDONLY);
+		if (!bf || !e->core->loadBIOS(e->core, bf, 0)) fprintf(stderr, "GBADS_BIOS: can't load %s\n", biosFile);
+	}
 
 	e->fb = calloc(GBA_W * GBA_H, sizeof(uint32_t));
 	if (!e->fb) {
@@ -798,38 +791,7 @@ void emu_frame(Emu* e, uint32_t keys) {
 	if (emu_cancelled(e)) return;
 	++e->frames;
 	e->core->setKeys(e->core, keys);
-	if (e->paceDraw) {
-		/* A drawn frame costing more than a refresh (16.7 ms): every third picture is left undrawn, every second past
-		 * 19 ms (the renderer still gets every write: the next picture is right; about half a frame's work saved). The
-		 * cost is measured on drawn frames only. */
-		struct GBA* gba = gba_of(e);
-		struct timespec t0, t1;
-		clock_gettime(CLOCK_MONOTONIC, &t0);
-		bool skip = gba && ((e->paceMs > 19.0 && e->paceSince >= 1) || (e->paceMs > 15.5 && e->paceSince >= 2));
-		if (skip) gba->video.frameskipCounter = 1;
-		e->core->runFrame(e->core);
-		if (skip) gba->video.frameskipCounter = 0;
-		clock_gettime(CLOCK_MONOTONIC, &t1);
-		{
-			static double sum[2];
-			static int cnt[2];
-			double ms = (double) (t1.tv_sec - t0.tv_sec) * 1000.0 + (double) (t1.tv_nsec - t0.tv_nsec) / 1e6;
-			sum[skip] += ms, ++cnt[skip];
-			if (cnt[0] + cnt[1] == 600) {
-				fprintf(stderr, "pace: 600 frames: %d drawn at %.1f ms, %d undrawn at %.1f ms\n", cnt[0], cnt[0] ? sum[0] / cnt[0] : 0.0, cnt[1], cnt[1] ? sum[1] / cnt[1] : 0.0);
-				sum[0] = sum[1] = 0, cnt[0] = cnt[1] = 0;
-			}
-		}
-		if (skip) {
-			e->paceSince = 0;
-		} else {
-			double ms = (double) (t1.tv_sec - t0.tv_sec) * 1000.0 + (double) (t1.tv_nsec - t0.tv_nsec) / 1e6;
-			e->paceMs = e->paceMs ? e->paceMs * 0.9 + ms * 0.1 : ms;
-			++e->paceSince;
-		}
-	} else {
-		e->core->runFrame(e->core);
-	}
+	e->core->runFrame(e->core);
 	if (e->sgbFb) gb_border_hide_default(e);
 	if (e->sgbFb && e->fb) { /* (GB-12) the game's window into the frame, where it is without a border: everything else works on that */
 		for (int y = 0; y < e->picH; ++y) {
@@ -2226,6 +2188,28 @@ bool emu_hud_grabbed(void) {
 	bool g = split.grabbed;
 	split.grabbed = false;
 	return g;
+}
+
+void emu_tidy(Emu* e) {
+	(void) e;
+}
+
+bool emu_idle_step(Emu* e) {
+	(void) e;
+	return false;
+}
+
+int emu_frame_lag(Emu* e) {
+	(void) e;
+	return 0;
+}
+
+int emu_hud_every(void) {
+	return 1;
+}
+
+bool emu_hud_fresh(void) {
+	return true; /* (libmgba draws the HUD picture every frame) */
 }
 
 /* ---------------------------------------------------------------- cheats */

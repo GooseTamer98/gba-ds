@@ -27,9 +27,7 @@
 #include <strings.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
-#ifndef __3DS__
 #include <sys/syscall.h>
-#endif
 #include <time.h>
 
 /* the left stick presses the D-pad (issue #57): game.c turns it off for a game
@@ -40,14 +38,10 @@ void ui_stick_dpad(bool on) {
 }
 
 /* Retained views (below): Android's, and a leased panel's on Linux */
-#if defined(__ANDROID__) || defined(GBADS_DRM_LEASE) || defined(__3DS__)
+#if defined(__ANDROID__) || defined(GBADS_DRM_LEASE)
 #define UI_RETAINED 1
 #else
 #define UI_RETAINED 0
-#endif
-
-#ifdef __3DS__
-void n3ds_present_surface(int screen, const uint32_t* px, int w, int h, int stride); /* n3ds_compat.c */
 #endif
 
 View views[2];
@@ -700,28 +694,6 @@ bool ui_init(Config* c, bool wantDual) {
 		    !create_view(&views[1], 1, "GBA DS map", true, 720, 480)) {
 			return false;
 		}
-#ifdef __3DS__
-		/* Each screen is drawn into a surface of its own by a software renderer, and only when what it shows changed (the
-		 * retained views, below: the second screen's map or logo costs nothing on most frames), then put on the 3DS's
-		 * screen by n3ds_present_surface (n3ds_compat.c). The windows stay for the input events. */
-		for (int i = 0; i < 2; ++i) {
-			int sw = 0, sh = 0;
-			SDL_GetRendererOutputSize(views[i].ren, &sw, &sh);
-			SDL_Surface* sf = sw > 0 && sh > 0 ? SDL_CreateRGBSurfaceWithFormat(0, sw, sh, 32, SDL_PIXELFORMAT_RGBA8888) : NULL;
-			SDL_Renderer* swr = sf ? SDL_CreateSoftwareRenderer(sf) : NULL;
-			if (!swr) {
-				fprintf(stderr, "3DS screen %d: no surface renderer (%s): drawn the usual way\n", i, SDL_GetError());
-				if (sf) SDL_FreeSurface(sf);
-				continue;
-			}
-			SDL_DestroyRenderer(views[i].ren);
-			views[i].ren = swr;
-			views[i].surf = sf;
-			views[i].retained = true;
-			SDL_SetRenderDrawBlendMode(swr, SDL_BLENDMODE_BLEND);
-			fprintf(stderr, "3DS screen %d: %dx%d, drawn when it changes\n", i, sw, sh);
-		}
-#endif
 	} else {
 		nViews = 1;
 		bool single = !strcmp(cfg->layout, "single");
@@ -1789,22 +1761,40 @@ uint32_t ui_color_correct(uint32_t p) {
 	return ccLut[cc_key(p)] | (p & 0xFF000000u);
 }
 
-static void update_texture(SDL_Texture* t, const void* px, int pitch, bool correct);
+static void update_rows(SDL_Texture* t, const void* px, int pitch, int y0, int rows, bool correct);
+
 void ui_update_texture(SDL_Texture* t, const void* px, int pitch) {
-	update_texture(t, px, pitch, true);
+	update_rows(t, px, pitch, 0, -1, true);
 }
 /* the same for the interface's own pictures: no colour correction (it's the game's) */
 void ui_update_texture_plain(SDL_Texture* t, const void* px, int pitch) {
-	update_texture(t, px, pitch, false);
+	update_rows(t, px, pitch, 0, -1, false);
 }
-static void update_texture(SDL_Texture* t, const void* px, int pitch, bool correct) {
+
+void ui_update_texture_rows(SDL_Texture* t, const void* px, int pitch, int y0, int rows) {
+	update_rows(t, px, pitch, y0, rows, true);
+}
+
+/* (rows < 0: the whole picture; else those rows of it, px still the whole) */
+static void update_rows(SDL_Texture* t, const void* px, int pitch, int y0, int rows, bool correct) {
 	if (!t) return;
+	int tw = 0, th = 0;
+	SDL_Rect part;
+	if (rows >= 0) {
+		SDL_QueryTexture(t, NULL, NULL, &tw, &th);
+		if (y0 < 0) rows += y0, y0 = 0;
+		if (y0 + rows > th) rows = th - y0;
+		if (rows <= 0) return;
+		part = (SDL_Rect) { 0, y0, tw, rows };
+		px = (const uint8_t*) px + (size_t) y0 * pitch;
+	}
 	if (ccOn && correct) {
 		/* (through the colour correction's table, alpha kept) */
 		static uint32_t* buf;
 		static size_t bufN;
 		int w, h;
 		if (SDL_QueryTexture(t, NULL, NULL, &w, &h) == 0 && pitch >= w * 4) {
+			if (rows >= 0) h = rows;
 			size_t n = (size_t) (pitch / 4) * h;
 			if (n > bufN) {
 				uint32_t* nb = realloc(buf, n * sizeof(uint32_t));
@@ -1820,7 +1810,7 @@ static void update_texture(SDL_Texture* t, const void* px, int pitch, bool corre
 			}
 		}
 	}
-	SDL_UpdateTexture(t, NULL, px, pitch);
+	SDL_UpdateTexture(t, rows >= 0 ? &part : NULL, px, pitch);
 	int slot = -1;
 	for (int i = 0; i < TEXVER_N && slot < 0; ++i) {
 		if (texVer[i].t == t) slot = i;
@@ -1933,37 +1923,6 @@ static bool sw_render(int v) {
 		rv->state = 2;
 		return false;
 	}
-#ifdef __3DS__
-	{
-		/* (for the log: what made this view redraw: the first op that differs from the last drawn frame's) */
-		static DrawOp* prev[2];
-		static int prevN[2], prevCap[2], dumps[2];
-		if (dumps[v] < 40 && ret[v].draws >= 0) {
-			int d = -1, n = rv->nOps < prevN[v] ? rv->nOps : prevN[v];
-			for (int i = 0; i < n && d < 0; ++i) {
-				if (memcmp(&rv->ops[i], &prev[v][i], sizeof(DrawOp))) d = i;
-			}
-			if (d < 0 && rv->nOps != prevN[v]) d = n;
-			if (d >= 0 || sig == rv->lastSig) {
-				++dumps[v];
-				if (d >= 0 && d < rv->nOps) {
-					const DrawOp* o = &rv->ops[d];
-					const DrawOp* q = d < prevN[v] ? &prev[v][d] : NULL;
-					fprintf(stderr, "3DS redraw, view %d: %d ops (was %d), op %d differs: kind %d tex %p ver %u (was %u) a %d b %d c %d d %d (was %d %d %d %d) r %d,%d,%d,%d col %d,%d,%d,%d text '%.24s'\n",
-					        v, rv->nOps, prevN[v], d, o->kind, (void*) o->texv, o->texVer, q ? q->texVer : 0, o->a, o->b, o->c, o->d,
-					        q ? q->a : 0, q ? q->b : 0, q ? q->c : 0, q ? q->d : 0, o->r.x, o->r.y, o->r.w, o->r.h, o->col.r, o->col.g, o->col.b, o->col.a, o->text);
-				} else {
-					fprintf(stderr, "3DS redraw, view %d: %d ops (was %d), ops equal: the settings or the once-a-second redraw\n", v, rv->nOps, prevN[v]);
-				}
-			}
-		}
-		if (rv->nOps > prevCap[v]) {
-			DrawOp* np = realloc(prev[v], sizeof(DrawOp) * rv->nOps);
-			if (np) prev[v] = np, prevCap[v] = rv->nOps;
-		}
-		if (rv->nOps <= prevCap[v]) memcpy(prev[v], rv->ops, sizeof(DrawOp) * rv->nOps), prevN[v] = rv->nOps;
-	}
-#endif
 	Uint64 t0 = SDL_GetPerformanceCounter();
 	SDL_Renderer* ren = views[v].ren;
 	int vpY = 0; /* the second screen's viewport's top, in the game window's coordinates */
@@ -2263,26 +2222,7 @@ void ui_present(void) {
 			 * put on the panel when the panel can take it */
 			bool drawn = sw_render(i);
 			if (drawn) lastRedraws |= 1 << i;
-#ifdef __3DS__
-			{
-				static int frames3, draws3[2];
-				static Uint64 ticks3[2];
-				(void) ticks3;
-				if (drawn) ++draws3[i];
-				if (i == nViews - 1 && ++frames3 == 300) {
-					double ms = 1000.0 / SDL_GetPerformanceFrequency();
-					for (int j = 0; j < nViews; ++j) {
-						fprintf(stderr, "3DS %s screen: redrawn %d of %d frames, %.2f ms per redraw\n", screens[0].view == j ? "top" : "bottom",
-						        ret[j].draws, frames3, ret[j].draws ? ret[j].drawTicks * ms / ret[j].draws : 0.0);
-						ret[j].drawTicks = 0, ret[j].draws = 0, draws3[j] = 0;
-					}
-					frames3 = 0;
-				}
-			}
-			if (drawn && views[i].surf) n3ds_present_surface(i, (const uint32_t*) views[i].surf->pixels, views[i].surf->w, views[i].surf->h, views[i].surf->pitch / 4);
-#else
 			drmlease_present(views[i].surf, drawn);
-#endif
 		}
 #endif
 		lastPresentMs[i] = (double) (SDL_GetPerformanceCounter() - vt0) * 1000.0 / (double) SDL_GetPerformanceFrequency();
@@ -2886,7 +2826,12 @@ float ui_px(int screen) {
 	 * width, so the header's buttons fit (GEN-19) */
 	if (oneDisplay && face == UI_FACE_LIST && screen == ui_touch_screen())
 		return SDL_max(2.0f, SDL_min(screens[screen].rect.h / 192.0f, screens[screen].rect.w / 160.0f));
+#ifdef __3DS__
+	/* (240 lines a screen: the unit as it is, 1.25, or nothing fits) */
+	return screens[screen].rect.h / 192.0f;
+#else
 	return SDL_max(2.0f, screens[screen].rect.h / 192.0f);
+#endif
 }
 
 int ui_text_width(const char* s, int px) {
@@ -3073,7 +3018,7 @@ static volatile unsigned fileCrcGen;
 
 static void* file_crc_worker(void* arg) {
 	(void) arg;
-#if !defined(__wasi__) && !defined(__3DS__)
+#ifndef __wasi__
 	setpriority(PRIO_PROCESS, (id_t) syscall(SYS_gettid), 10); /* (below the list, above the logo extraction's 19) */
 #endif
 	pthread_mutex_lock(&fileCrcLock);
@@ -3615,7 +3560,16 @@ bool ui_load_logo(const Config* c, const char* rom, const char* code, uint32_t c
 	char path[1200];
 	scrapedProvisional = false;
 	snprintf(path, sizeof(path), "%s/logos", c->stateDir);
+#ifdef __3DS__
+	{
+		/* (once a run: on the 3DS each folder asked after is a wait on the SD card) */
+		static bool made;
+		if (!made) mkdirs(path);
+		made = true;
+	}
+#else
 	mkdirs(path);
+#endif
 	char ext[1200];
 	extracted_path(c, rom, code, crc, ext, sizeof(ext));
 	uint32_t mod = logo_mod(code, crc);

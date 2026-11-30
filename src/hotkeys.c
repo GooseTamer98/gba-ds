@@ -34,9 +34,7 @@ static int mod_of(const char* h) {
 	return !strcasecmp(h, "back") || !strcasecmp(h, "select") ? B_SELECT :
 	       !strcasecmp(h, "start")                             ? B_START :
 	       !strcasecmp(h, "l3")                                ? B_L3 :
-	       !strcasecmp(h, "r3")                                ? B_R3 :
-	       !strcasecmp(h, "l2") || !strcasecmp(h, "zl")        ? B_L2 :
-	       !strcasecmp(h, "r2") || !strcasecmp(h, "zr")        ? B_R2 : B_HOME;
+	       !strcasecmp(h, "r3")                                ? B_R3 : B_HOME;
 }
 
 void hotkeys_resolve(const Config* cfg, int* mod, int btn[HK_COUNT], bool log) {
@@ -211,8 +209,8 @@ static bool all_released(void) {
 static bool assign(View_* v, int pos, int b) {
 	int e = listOrder[pos];
 	if (e == E_MOD) {
-		if (b != B_HOME && b != B_SELECT && b != B_START && b != B_L3 && b != B_R3 && b != B_L2 && b != B_R2) {
-			snprintf(v->note, sizeof(v->note), tr("The hotkey button can be %s, Select, Start, L3, R3, L2 or R2"), HOME_TITLE);
+		if (b != B_HOME && b != B_SELECT && b != B_START && b != B_L3 && b != B_R3) {
+			snprintf(v->note, sizeof(v->note), tr("The hotkey button can be %s, Select, Start, L3 or R3"), HOME_TITLE);
 			return false;
 		}
 		v->mod = b;

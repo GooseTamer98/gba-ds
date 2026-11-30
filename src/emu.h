@@ -80,11 +80,6 @@ typedef struct Emu {
 	 * frames don't run, so whatever the capture waits for gives up at
 	 * once; emu_cancelled says so, so it keeps nothing of that run */
 	volatile bool* cancel;
-	/* Pacing (the 3DS app: where a frame costs more than a refresh): the game's own frames, when too slow, leave some
-	 * pictures undrawn so the game and its sound keep their speed (emu_frame decides, from what a drawn frame costs) */
-	bool paceDraw;
-	double paceMs; /* a drawn frame's cost, averaged */
-	int paceSince; /* frames since one went undrawn */
 } Emu;
 
 /* savePath may be NULL (no battery save attached). */
@@ -93,6 +88,12 @@ bool emu_open(Emu* e, const char* romPath, const char* savePath, bool audio);
  * beside it, none planned (the logo of a game whose logos are per ROM file
  * is its unpatched file's). */
 void emu_open_unpatched(bool on);
+/* armGBA (the 3DS): how many threads draw the game opened with sound next, 1 or 2
+ * (render_workers); libmgba draws on the emulator's thread and leaves it be. */
+extern int emuRenderWorkers;
+/* (3DS: the game will have a hidden copy (map captures): its recompiler leaves
+ * the heap more room, set before emu_open) */
+extern bool emuHiddenCopy;
 /* ROMs may also be in a .zip or .7z (the first GBA ROM inside is used). */
 bool emu_is_rom_name(const char* name);   /* .gba, .gb, .gbc (.sgb .dmg .cgb), .zip, .7z */
 bool emu_is_archive_name(const char* name); /* .zip, .7z */
@@ -122,9 +123,6 @@ bool emu_rom_code(const uint8_t* h, size_t n, char code[5]);
 bool emu_rom_file_code(const char* path, char code[5]);
 void emu_rom_title(const uint8_t* h, size_t n, char title[17]);
 void emu_close(Emu* e);
-/* The 3DS app: the next emu_open's GBA core draws on a thread of its own (mGBA's "threadedVideo": the scanlines are logged and
- * drawn beside the game's code, about a quarter of a frame's cost on the ARM11); off again for the hidden copies. */
-void emu_set_threaded_video(bool on);
 void emu_frame(Emu* e, uint32_t keys);
 
 /* Rumble (issue #83): how hard the game is asking its motor to run right now, 0 to 1
@@ -293,6 +291,18 @@ int emu_wide_h(void);
 /* The whole picture: centre (GBA_W x GBA_H, the game's frame as shown) with
  * the margins around it; emu_wide_w() pixels a row. centre itself when off. */
 const uint32_t* emu_wide_compose(const uint32_t* centre);
+/* Pictures compared pixel by pixel as a whole (a layer's picture against
+ * the backdrop's, emu_layers 0): the fourth byte of each pixel tells the
+ * backdrop's from a layer's or sprite's, so a pixel drawn the backdrop's
+ * colour still differs. mGBA's pictures always have it (its renderer's
+ * flags); armGBA's only between on and off (each frame drawn twice). */
+#ifdef GBADS_ARMGBA
+void emu_mark_backdrop(Emu* e, bool on);
+#else
+static inline void emu_mark_backdrop(Emu* e, bool on) {
+	(void) e, (void) on;
+}
+#endif
 /* HUD split (Mario Kart): while on, the BG layers in bgMask (bit 0 = BG0)
  * and the sprites matching any of objs are left out of the game picture and
  * drawn alone into hud (GBA_W x GBA_H, kept by the caller while the core is
@@ -370,6 +380,22 @@ void emu_vram_write(Emu* e, uint32_t off, const void* src, size_t n);
 void emu_oam_read(Emu* e, uint16_t* out);
 void emu_oam_write(Emu* e, const uint16_t* src);
 bool emu_hud_grabbed(void);
+/* Whether a new HUD picture came in since the last ask (armGBA on the 3DS
+ * draws it one frame in five; libmgba every frame). */
+bool emu_hud_fresh(void);
+/* One frame in how many the HUD picture is drawn (1: every frame). */
+int emu_hud_every(void);
+/* How many frames behind the game the core's picture (e->fb) is: armGBA on
+ * the 3DS draws a frame late (1); libmgba 0. */
+int emu_frame_lag(Emu* e);
+/* Work the core can do in a frame's spare time, one piece a call (armGBA on
+ * the 3DS: compiling the code an earlier run of the game ran, before the game
+ * gets to it); false when there's none. */
+bool emu_idle_step(Emu* e);
+/* A moment where a hitch doesn't matter (Mario Kart: off the race): the core
+ * may tidy up (armGBA: its code memory emptied if it's over 40% full, rather
+ * than when it fills in a race). */
+void emu_tidy(Emu* e);
 
 /* Cheats. emu_cheats_clear removes them all; emu_cheats_add adds one set
  * (applied every frame) from codes in RetroArch's .cht form: hex words

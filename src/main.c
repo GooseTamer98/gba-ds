@@ -71,31 +71,6 @@ static void on_crash(int sig) {
 }
 #endif
 
-#ifdef __3DS__
-#include <errno.h>
-#include <3ds/types.h>
-#include <3ds/env.h>
-#include <3ds/os.h>
-#include <3ds/allocator/linear.h>
-#include <sys/stat.h>
-#include <3ds/svc.h>
-#include <3ds/services/apt.h>
-#include <time.h>
-/* a fixed amount of integer work, timed: the same figure on every run of the same CPU mode */
-static double n3ds_cpu_bench(void) {
-	struct timespec t0, t1;
-	volatile unsigned x = 12345;
-	clock_gettime(CLOCK_MONOTONIC, &t0);
-	for (unsigned i = 0; i < 6000000u; ++i) x = x * 1664525u + 1013904223u + i;
-	clock_gettime(CLOCK_MONOTONIC, &t1);
-	return (t1.tv_sec - t0.tv_sec) * 1000.0 + (t1.tv_nsec - t0.tv_nsec) / 1e6;
-}
-static void n3ds_exit_note(void) {
-	fprintf(stderr, "exit: heap %u KB, linear free %u KB\n", (unsigned) (envGetHeapSize() >> 10), (unsigned) (linearSpaceFree() >> 10));
-	fflush(stderr);
-}
-#endif
-
 int main(int argc, char** argv) {
 #ifdef __wasi__
 	/* the web player's capture worker: GBADS_CAPTURE_SERVE=CODE, the ROM last,
@@ -128,40 +103,6 @@ int main(int argc, char** argv) {
 	 * files moved there first if it's new: before the log, which goes in it */
 	android_data_setup();
 	android_init_log();
-#endif
-#ifdef __3DS__
-	/* no console on the 3DS: the log goes to the SD card, line by line, so a crash still leaves it */
-	errno = 0;
-	int mkRes = mkdir("sdmc:/gba-ds", 0777), mkErr = errno;
-	if (!envIsHomebrew()) (void) chdir("sdmc:/gba-ds"); /* started as a CIA: no folder of its own to work in (a .3dsx starts in its own) */
-	errno = 0;
-	FILE* logf = freopen("sdmc:/gba-ds/log.txt", "w", stderr);
-	int logErr = errno;
-	if (!logf) logf = freopen("sdmc:/gba-ds-log.txt", "w", stderr); /* the folder couldn't be made: the card's root */
-	/* the log is kept in memory and written to the card in blocks: a write to the card can stall for tens of ms, a hitch in the game
-	 * each time a line was written line by line; it is flushed when a game starts and ends, at a few counted frames, at exit and
-	 * when the app aborts (n3ds_compat.c) */
-	static char logBuf[16384];
-	if (logf) setvbuf(stderr, logBuf, _IOFBF, sizeof(logBuf));
-	FILE* boot = fopen("sdmc:/gba-ds-boot.txt", "w"); /* says what the lines above did, even when no log could be made */
-	if (boot) {
-		fprintf(boot, "GBA DS %s (3DS)\nmkdir sdmc:/gba-ds: %d (errno %d)\nlog in the folder: %s (errno %d)\nlog at all: %s\n", GBADS_VERSION, mkRes,
-		        mkErr, logErr ? "no" : "yes", logErr, logf ? "yes" : "no");
-		fclose(boot);
-	}
-	atexit(n3ds_exit_note);
-	{
-		/* does the fast mode take effect? the same loop, timed before and after asking for it (about 3x quicker at 804 MHz) */
-		bool isNew = false;
-		Result nr = APT_CheckNew3DS(&isNew);
-		double before = n3ds_cpu_bench();
-		osSetSpeedupEnable(true); /* the New 3DS's 804 MHz and 4 MB L2 cache (268 MHz otherwise); no effect on an Old 3DS */
-		svcSleepThread(100 * 1000 * 1000LL);
-		double after = n3ds_cpu_bench();
-		fprintf(stderr, "New 3DS: %s (APT result %08lX); CPU test %.1f ms before the speed-up, %.1f ms after (%.1fx)\n", isNew ? "yes" : "no",
-		        (unsigned long) nr, before, after, after > 0 ? before / after : 0.0);
-	}
-	fprintf(stderr, "heap %u KB, linear free %u KB\n", (unsigned) (envGetHeapSize() >> 10), (unsigned) (linearSpaceFree() >> 10));
 #endif
 	fprintf(stderr, "GBA DS %s\n", GBADS_VERSION);
 	Config cfg;
@@ -290,11 +231,6 @@ int main(int argc, char** argv) {
 	/* the interface's language (Settings > System > Language): before anything is drawn */
 	i18n_init(cfg.language);
 
-#ifdef __3DS__
-	/* whatever gba-ds.cfg holds: these two decide whether the game is smooth on the ARM11 (rewind's states don't fit the heap) */
-	cfg.rewind = false;
-	cfg.frameBuffer = true;
-#endif
 	if (!ui_init(&cfg, true)) return 1;
 	ui_language_changed(); /* (the fonts the language's script needs) */
 	ui_accent(cfg.accent);
@@ -314,16 +250,9 @@ int main(int argc, char** argv) {
 		char rom[1024];
 		while (!uiQuit && library_run(&cfg, rom, sizeof(rom))) {
 			fprintf(stderr, "starting %s\n", rom);
-#ifdef __3DS__
-			fflush(stderr); /* (the log is in memory: this line is on the card before the game starts) */
-#endif
 			ui_game_prepare(&cfg, rom);
 			enum GameExit x;
 			while ((x = game_run(&cfg, rom, true)) == GAME_RELOAD && !uiQuit) fprintf(stderr, "restarting %s\n", rom);
-			fprintf(stderr, "game_run returned %d (uiQuit %d)\n", (int) x, (int) uiQuit);
-#ifdef __3DS__
-			fflush(stderr);
-#endif
 			if (x == GAME_QUIT_APP) break;
 		}
 	}

@@ -6,9 +6,7 @@
 
 #include <pthread.h>
 #include <sys/resource.h>
-#ifndef __3DS__
 #include <sys/syscall.h>
-#endif
 #include <unistd.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -659,6 +657,8 @@ static const char* do_capture_(MapCapture* mc, const void* state) {
 	mc->workFrames = 1;
 	int want = p->animFrames > MAP_MAX_FRAMES ? MAP_MAX_FRAMES : p->animFrames;
 	int step = p->animStep;
+	/* (fewer frames than the profile's: spread over the same time) */
+	if (p->animFrames > want && want > 0) step = (p->animFrames * p->animStep + want - 1) / want;
 	if (mc->still && p->animCycle > want * step) {
 		want = MAP_MAX_FRAMES;
 		step = (p->animCycle + want - 1) / want;
@@ -795,9 +795,7 @@ static void* worker(void* arg) {
 	MapCapture* mc = arg;
 	/* the live game (and its audio) gets the CPU first */
 #ifndef __wasi__
-#ifndef __3DS__ /* Linux: this worker thread runs at a lower priority; the 3DS has no such call */
 	setpriority(PRIO_PROCESS, (id_t) syscall(SYS_gettid), 10);
-#endif
 #endif
 #ifdef __ANDROID__
 	android_pin_worker_thread("map capture");

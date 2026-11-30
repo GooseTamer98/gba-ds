@@ -725,8 +725,16 @@ void second_open(const char* rom, const char* code, int screens) {
 	sec.logoOnly = lp && lp->logoOnly;
 	sec.snapProf = sec.logoOnly && lp->snap.showMin ? lp : NULL;
 	tallProf = sec.logoOnly && lp->tall.on[0].addr && sec.cfg->tallLive ? lp : NULL;
+#ifdef __3DS__
+	/* (never on the 3DS, whatever pinball_live says: up to three copies of the game a frame are far beyond a New 3DS; PP-9) */
+	tallProf = NULL;
+#endif
 	if (tallProf && screens > 1) twin_open(rom, tallProf);
 	else twin_close();
+#ifdef __3DS__
+	sec.climbProf = NULL; /* (a copy of the game every frame: not on a New 3DS) */
+	if (0)
+#endif
 	sec.climbProf = sec.logoOnly && lp->climb.on[0].addr && sec.cfg->tallLive && screens > 1 && climb_open(rom, lp, sec.emu, !getenv("GBADS_CLIMB_INSTEP")) ? lp : NULL;
 	sec.overOn = false;
 	hud_setup(lp, screens); /* (hud.c) */

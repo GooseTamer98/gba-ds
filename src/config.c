@@ -58,13 +58,28 @@ void config_defaults(Config* c) {
 	c->bezelLogo = true;
 	strcpy(c->bezelInner, "1A1A1A");
 	strcpy(c->bezelOuter, "102060");
+#ifdef __3DS__
+	/* (every second, the hidden copy's captures took a core of the New 3DS's
+	 * memory most of the time: Yoshi's Island's status screen made the game
+	 * hitch; every 3 s it's busy a third as often) */
+	c->mapInterval = 180;
+#else
 	c->mapInterval = 60;
+#endif
 	c->solarLevel = 6;
 	c->sway = true;
 	c->audioLatency = 64;
 	c->audioAuto = true;
 	c->keepSound = true;
 	c->ffSpeed = 3;
+	#ifdef __3DS__
+	c->ffMute = 1;
+#endif
+#ifdef __3DS__
+	c->renderWorkers = 2; /* (timed on a New 3DS: Mario Kart's races faster on two) */
+#else
+	c->renderWorkers = 1;
+#endif
 	c->fastForward = true;
 	c->ffMute = true;
 	c->pinCores = false; /* tried on the RG DS Plus: no better (docs/ANDROID.md) */
@@ -93,23 +108,6 @@ void config_defaults(Config* c) {
 	strcpy(c->borderColor, "000000");
 	strcpy(c->language, "auto");
 	c->languageAsked = true;
-#ifdef __3DS__ /* last, so nothing above overrides these */
-	/* the SD card: ROMs in /gba-ds/roms or /roms/gba (no "sdmc:": the folder list is split at colons) */
-	strcpy(c->romDir, "/gba-ds/roms:/roms/gba");
-	strcpy(c->screenshotDir, "/gba-ds/screenshots");
-	c->abSwap = true; /* SDL's A is the 3DS's right-hand button (confirm), not the bottom one as on ROCKNIX */
-	c->rewind = false; /* 900 saved states don't fit the 3DS's ~40 MB heap (Settings can turn it on) */
-	c->overlayMode = OVM_OFF; /* the bezel is a full-screen blend every frame: too much for the ARM11 */
-	c->mapInterval = 600; /* the map is captured by a second copy of the game, which slows the first one: every 10 s (a new room still captures at once) */
-	c->frameBuffer = true; /* the next frame emulated on a spare core while this one is drawn (one frame more input delay) */
-	/* HOME belongs to the 3DS's system: the hotkeys use SELECT as their modifier (SELECT + X: the contextual toggle,
-	 * SELECT + Y: the quick menu, SELECT + START: quit); `hotkey_toggle = ...` in gba-ds.cfg moves them */
-	strcpy(c->hotkey, "select");
-	for (int i = 0; i < HK_COUNT; ++i) {
-		if (!strcmp(hotkeyNames[i], "toggle")) strcpy(c->hotkeyBtn[i], "x");
-		if (!strcmp(hotkeyNames[i], "quick_menu")) strcpy(c->hotkeyBtn[i], "y");
-	}
-#endif
 }
 
 static bool parse_bool(const char* v) {
@@ -254,6 +252,8 @@ static bool set_option(Config* c, const char* key, const char* val) {
 	BOOL("sway", sway)
 	INT("audio_latency", audioLatency)
 	INT("ff_speed", ffSpeed)
+	INT("ff_mute", ffMute)
+	INT("render_workers", renderWorkers)
 	BOOL("fast_forward", fastForward)
 	BOOL("ff_mute", ffMute)
 	STR("save_dir", saveDir)
@@ -572,11 +572,7 @@ static const SettingChoice chLatency[] = { { "32", "32 ms", 32 }, { "64", "64 ms
 static const SettingChoice chPerf[] = { { "system", "Let the System Decide", 0 }, { "max", "Set to Max", 1 } };
 /* Automatic, English, then every catalogue by its own name (i18n_data.h: made from the .po files in assets/i18n) */
 static const SettingChoice chLanguage[] = { { "auto", "Automatic", 0 }, { "en", "English", 0 }, I18N_CHOICES };
-static const SettingChoice chInterval[] = { { "30", "Every 0.5 s", 30 }, { "60", "Every second", 60 }, { "90", "Every 1.5 s", 90 }, { "180", "Every 3 s", 180 },
-#ifdef __3DS__ /* the hidden copy that captures the map takes a core's memory bandwidth from the game: rarely */
-	{ "300", "Every 5 s", 300 }, { "600", "Every 10 s", 600 },
-#endif
-};
+static const SettingChoice chInterval[] = { { "30", "Every 0.5 s", 30 }, { "60", "Every second", 60 }, { "90", "Every 1.5 s", 90 }, { "180", "Every 3 s", 180 } };
 
 static const Setting settingsTable[] = {
 	{ "language", "Language", SF_STR, OFFB(language), ARR(chLanguage), 0, 0, 0, NULL, "Automatic follows the system. Text that isn't translated yet stays in English." },
@@ -636,9 +632,18 @@ static const Setting settingsTable[] = {
 
 	{ "match_display", "Match display rate", SF_BOOL, OFFB(matchDisplay), ARR(chOnOff), 0, 0, 0, NULL, "Run at the display's rate: no small regular stutter." },
 	{ "frame_buffer", "Frame buffer", SF_BOOL, OFFB(frameBuffer), ARR(chOnOff), 0, 0, 0, NULL, "Smoother, one frame more input delay." },
+#ifdef __3DS__
+	/* (each step back a state of 0.8 MiB: 30 seconds of them are the console's memory many times over; game.c's rewind_setup keeps it off) */
+	{ "rewind", "Rewind", SF_BOOL, OFFB(rewind), ARR(chOnOff), 0, 0, 0, NULL, "Not on the 3DS: there's no memory for it." },
+#else
 	{ "rewind", "Rewind", SF_BOOL, OFFB(rewind), ARR(chOnOff), 0, 0, 0, NULL, "Hold L2 to go back in time." },
+#endif
 	{ "rewind_seconds", "Rewind length", SF_INT, OFFB(rewindSeconds), ARR(chRewind), 0, 0, 0, N_(" s"), "How far back it goes." },
+#ifdef __3DS__
+	{ "fast_forward", "Fast forward", SF_FF, OFFB(fastForward), ARR(chFF), 0, 0, 0, NULL, "Hold ZR to play faster." },
+#else
 	{ "fast_forward", "Fast forward", SF_FF, OFFB(fastForward), ARR(chFF), 0, 0, 0, NULL, "Hold R2 to play faster." },
+#endif
 	{ "ff_mute", "Mute while fast forwarding", SF_BOOL, OFFB(ffMute), ARR(chOnOff), 0, 0, 0, NULL, "No sound while the game is fast-forwarded." },
 	{ "audio_latency", "Sound delay", SF_INT, OFFB(audioLatency), ARR(chLatency), 0, 0, 0, N_(" ms"), "Raise it if the sound crackles." },
 	{ "performance", "Performance", SF_BOOL, OFFB(perfMax), ARR(chPerf), 0, 0, 0, NULL, "Max: full speed, a warmer device and a shorter battery." },

@@ -1,11 +1,12 @@
-# New Nintendo 3DS build (docs/3DS.md): devkitARM in devkitPro's container,
-# since devkitPro isn't reachable from the sessions' own workspace.
+# GBA DS for the New Nintendo 3DS (3ds/README.md): the app on armGBA with the 3DS host in 3ds/ctr, built in devkitPro's
+# container (devkitARM with libctru, citro3d, citro2d and zlib). Based on ratherDashing's port (github.com/ratherDashing/gba-ds,
+# branch 3ds-port).
 name: 3DS
 
 on:
   push:
-    branches: ['3ds', 'claude/wizardly-thompson-xnt0k3']
-    paths: ['scripts/build-3ds.sh', 'scripts/mgba-options.sh', 'src/**', '.github/workflows/3ds.yml', '3ds-cia/**']
+    branches: ['claude/wizardly-thompson-xnt0k3']
+    paths: ['3ds/**', 'src/**', 'third_party/**', '.gitmodules', '.github/workflows/3ds.yml']
   workflow_dispatch:
 
 jobs:
@@ -17,114 +18,22 @@ jobs:
       - name: Tools
         run: |
           apt-get update -qq
-          apt-get install -y -qq git cmake make python3 > /dev/null
+          apt-get install -y -qq git make python3 > /dev/null
       - uses: actions/checkout@v5
+        with:
+          submodules: recursive
       - name: Build
-        run: scripts/build-3ds.sh
-      - name: Where a crash was
-        if: always()
         run: |
-          E=build/3ds/gba-ds.elf
-          B=/opt/devkitpro/devkitARM/bin/arm-none-eabi
-          # addresses from the owner's crash screens (the 3DSX loads at 0x100000, as linked)
-          echo '--- the 40 largest static symbols (size, type, name)'
-          $B-nm -S --size-sort -C $E | tail -40 || true
-          $B-readelf -lS $E | grep -E '\.(text|rodata|data|bss) ' || true
-          echo '--- crash addresses (CIA crash dump 2026-11-29: pc, lr)'
-          $B-addr2line -f -C -e $E 0x322d48 0x326040 || true
+          git config --global --add safe.directory "$PWD"
+          git -C third_party/armgba log -1 --format='armGBA %h %s'
+          make -C 3ds/ctr -j2 > make.log 2>&1 || { grep -E 'error|undefined|FAIL|Error' make.log | head -60; tail -30 make.log; exit 1; }
+          tail -5 make.log
+          ls -l 3ds/ctr/*.3dsx
       - name: Keep the build
         uses: actions/upload-artifact@v4
         with:
           name: gba-ds-3ds
           path: |
-            build/3ds/gba-ds.3dsx
-            build/3ds/gba-ds.elf
-          if-no-files-found: error
-  cia:
-    # The same build as a CIA (the New 3DS's 804 MHz clock, L2 cache and extended memory come from its title, which a
-    # .3dsx run from the Homebrew Launcher doesn't have). Install it with FBI. Not part of the .3dsx's build: a failure
-    # here is only this job's.
-    needs: build
-    runs-on: ubuntu-24.04
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v4
-        with: { name: gba-ds-3ds, path: art }
-      - name: Make the CIA
-        run: |
-          set -x
-          sudo apt-get update -qq && sudo apt-get install -y -qq python3-pil unzip build-essential libpng-dev > /dev/null
-          curl -fsSL -o makerom.zip https://github.com/3DSGuy/Project_CTR/releases/download/makerom-v0.18.4/makerom-v0.18.4-ubuntu_x86_64.zip
-          unzip -o makerom.zip && chmod +x makerom
-          git clone -q --depth 1 https://github.com/carstene1ns/3ds-bannertool.git bt
-          (cd bt && git submodule update --init --recursive -q && cmake -S . -B b -DCMAKE_BUILD_TYPE=Release >/dev/null && cmake --build b -j2 >/dev/null) || true
-          BT=$(find bt -type f -name bannertool -perm -u+x | head -1); echo "bannertool: $BT"
-          python3 - <<'PY'
-          from PIL import Image, ImageDraw
-          import wave
-          im = Image.new("RGBA", (256, 128), (20, 20, 40, 255)); ImageDraw.Draw(im).text((90, 56), "GBA DS", fill=(255, 255, 255, 255)); im.save("banner.png")
-          ic = Image.new("RGBA", (48, 48), (40, 60, 160, 255)); ImageDraw.Draw(ic).text((8, 18), "GBA DS", fill=(255, 255, 255, 255)); ic.save("icon.png")
-          w = wave.open("banner.wav", "wb"); w.setnchannels(2); w.setsampwidth(2); w.setframerate(32000); w.writeframes(b"\0" * 4 * 16000); w.close()
-          PY
-          $BT makebanner -i banner.png -a banner.wav -o banner.bnr
-          $BT makesmdh -s "GBA DS" -l "GBA games on two screens" -p "GBA DS" -i icon.png -o icon.icn
-          ./makerom -f cia -o gba-ds.cia -elf art/gba-ds.elf -rsf 3ds-cia/gba-ds.rsf -target t -exefslogo -icon icon.icn -banner banner.bnr
-          ls -l gba-ds.cia
-      - uses: actions/upload-artifact@v4
-        with:
-          name: gba-ds-3ds-cia
-          path: gba-ds.cia
-          if-no-files-found: error
-  armgba-reference:
-    # ratherDashing's armGBA-3DS (armGBA's own 3DS app, built from its repo at a pinned commit; not part of GBA DS and
-    # not linked with it: it carries Gambatte, which is GPL 2 only): to see on the console how fast armGBA runs a game
-    # GBA DS runs on mGBA. A failure here is only this job's.
-    runs-on: ubuntu-24.04
-    continue-on-error: true
-    timeout-minutes: 30
-    container: devkitpro/devkitarm:latest
-    steps:
-      - name: Tools
-        run: |
-          apt-get update -qq
-          apt-get install -y -qq git make > /dev/null
-      - name: Build armGBA-3DS
-        run: |
-          git clone -q https://github.com/ratherDashing/armGBA armgba
-          cd armgba
-          git checkout -q 19b2269236f0f84204d2ca14e381e2a34260baff
-          make -C platform/3ds -j2
-          ls -l platform/3ds/*.3dsx
-      - uses: actions/upload-artifact@v4
-        with:
-          name: armgba-3ds-reference
-          path: armgba/platform/3ds/armGBA-3DS.3dsx
-          if-no-files-found: error
-  ratherdashing-port:
-    # ratherDashing's GBA DS for the New 3DS on armGBA (github.com/ratherDashing/gba-ds, branch 3ds-port, 3DS 0.0.7-alpha on GBA
-    # DS 1.6.2-dev), built from its repo at a pinned commit with its own Makefile: not this branch's code. A failure here
-    # is only this job's.
-    runs-on: ubuntu-24.04
-    continue-on-error: true
-    timeout-minutes: 40
-    container: devkitpro/devkitarm:latest
-    steps:
-      - name: Tools
-        run: |
-          apt-get update -qq
-          apt-get install -y -qq git make python3 > /dev/null
-      - name: Build GBA DS 3DS (armGBA)
-        run: |
-          git clone -q https://github.com/ratherDashing/gba-ds port
-          cd port
-          git checkout -q 048e72fbb06ae26b2cf351d19935cb40a081dac8
-          git submodule update --init -q third_party/armgba
-          git -C third_party/armgba log -1 --format='armGBA %h %s'
-          make -C 3ds/ctr -j2
-          ls -l 3ds/ctr/*.3dsx
-      - uses: actions/upload-artifact@v4
-        with:
-          name: gba-ds-3ds-armgba
-          path: port/3ds/ctr/gba-ds.3dsx
+            3ds/ctr/gba-ds.3dsx
+            3ds/ctr/gba-ds.elf
           if-no-files-found: error
