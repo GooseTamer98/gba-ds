@@ -2133,3 +2133,4 @@ int emu_wide_h(void) { return 160; }
 const uint32_t* emu_wide_compose(const uint32_t* centre) { return centre; }
 bool emu_wide_parse(const uint8_t* rom, size_t size, EmuWide* out) { return (void) rom, (void) size, (void) out, false; }
 bool emu_wide_ratio(int num, int den, EmuWide* out) { return (void) num, (void) den, (void) out, false; }
+void emu_gb_border_wanted(bool on) { (void) on; }

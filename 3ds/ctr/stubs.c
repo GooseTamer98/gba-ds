@@ -109,3 +109,26 @@ ssize_t getline(char** line, size_t* cap, FILE* f) {
 	(*line)[n] = 0;
 	return (ssize_t) n;
 }
+
+/* No upscaling filters (GPU shaders on SDL's GL context) and no widescreen downloads on the 3DS */
+#include "upscale.h"
+#include "widedl.h"
+int upscale_factor(int filter) { return (void) filter, 0; }
+bool upscale_ready(SDL_Renderer* ren) { return (void) ren, false; }
+int upscale_fit(SDL_Renderer* ren, int filter) { return (void) ren, (void) filter, UPSCALE_NO_GL; }
+bool upscale_filter_ready(SDL_Renderer* ren, int filter) { return (void) ren, (void) filter, false; }
+SDL_Texture* upscale_run(SDL_Renderer* ren, SDL_Texture* src, int w, int h, int filter, int slot) {
+	return (void) ren, (void) src, (void) w, (void) h, (void) filter, (void) slot, NULL;
+}
+const uint32_t* upscale_pixels(int* w, int* h) { return (void) w, (void) h, NULL; }
+void upscale_forget(SDL_Renderer* ren) { (void) ren; }
+const char* widedl_base(void) { return ""; }
+void widedl_refresh(const char* stateDir) { (void) stateDir; }
+int widedl_generation(void) { return 0; }
+int widedl_for(const char* code, uint32_t fileCrc, WideEntry* out, int max) { return (void) code, (void) fileCrc, (void) out, (void) max, 0; }
+const WideEntry* widedl_nearest(const WideEntry* e, int n, int w, int h) { return (void) e, (void) n, (void) w, (void) h, NULL; }
+bool widedl_fetch(const WideEntry* e, const char* dir, char* err, size_t errSize) {
+	(void) e, (void) dir;
+	if (err && errSize) snprintf(err, errSize, "no network on the 3DS");
+	return false;
+}
