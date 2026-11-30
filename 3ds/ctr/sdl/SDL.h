@@ -35,6 +35,9 @@ typedef struct SDL_Rect { int x, y, w, h; } SDL_Rect;
 typedef struct SDL_Point { int x, y; } SDL_Point;
 typedef struct SDL_Color { Uint8 r, g, b, a; } SDL_Color;
 
+static inline SDL_bool SDL_RectEquals(const SDL_Rect* a, const SDL_Rect* b) {
+	return a->x == b->x && a->y == b->y && a->w == b->w && a->h == b->h;
+}
 static inline SDL_bool SDL_PointInRect(const SDL_Point* p, const SDL_Rect* r) {
 	return p->x >= r->x && p->x < r->x + r->w && p->y >= r->y && p->y < r->y + r->h ? SDL_TRUE : SDL_FALSE;
 }

@@ -727,13 +727,6 @@ void logo_step(void) {
 
 void logo_request(const char* romPath, const char* gameCode, uint32_t crc, const char* outPng) {
 	if (exists(outPng)) return;
-#ifdef __3DS__
-	{
-		char none[1100];
-		none_path(outPng, none, sizeof(none));
-		if (exists(none)) return;
-	}
-#endif
 	const MapProfile* p = profile_find(gameCode);
 	if (!p || (!p->logo.wait && !p->logo.steps[0].frames)) return;
 	enqueue(romPath, gameCode, crc, outPng);
