@@ -50,6 +50,9 @@ void config_defaults(Config* c) {
 	c->tallLive = true;
 	c->autoRotate = true;
 	strcpy(c->toggleButton, "left");
+#ifdef __3DS__
+	c->toggle = true; /* (the contextual toggle on: HOME (ZL) + its hotkey, and its button on the second screen, in games with pages or a view to turn) */
+#endif
 	c->customLogos = CL_PIXELATED;
 	c->rewind = true;
 	c->rewindSeconds = 30;
