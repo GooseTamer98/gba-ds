@@ -28,6 +28,9 @@ void config_defaults(Config* c) {
 	strcpy(c->hotkey, "home");
 	for (int i = 0; i < HK_COUNT; ++i) strcpy(c->hotkeyBtn[i], hotkeyDefaults[i]);
 	for (int i = 0; i < HOLD_COUNT; ++i) strcpy(c->holdBtn[i], holdDefaults[i]);
+#ifdef __3DS__
+	strcpy(c->hotkeyBtn[HK_TOGGLE], "y"); /* (ZL + Y turns the second screen's page or view: Y isn't another hotkey's, and A / B are named by position there) */
+#endif
 	c->shaderLast = SH_GRID;
 	strcpy(c->menuCombo, "none");
 	strcpy(c->romDir, "/storage/roms/gba");
@@ -50,9 +53,6 @@ void config_defaults(Config* c) {
 	c->tallLive = true;
 	c->autoRotate = true;
 	strcpy(c->toggleButton, "left");
-#ifdef __3DS__
-	c->toggle = true; /* (the contextual toggle on: HOME (ZL) + its hotkey, and its button on the second screen, in games with pages or a view to turn) */
-#endif
 	c->customLogos = CL_PIXELATED;
 	c->rewind = true;
 	c->rewindSeconds = 30;

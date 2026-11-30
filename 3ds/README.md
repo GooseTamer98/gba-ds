@@ -52,7 +52,8 @@ Buttons: A, B, L, R, START, SELECT and the D-pad (or the Circle Pad) are the
 GBA's. **ZL** is GBA DS's menu button (its HOME: the pause menu, and held
 with another button, the hotkeys: ZL + R saves a state, ZL + L loads it, ZL +
 X the quick menu, ZL + Up swaps the screens, ZL + B closes the game, ZL +
-START closes GBA DS; as GBA DS 1.6 has them).
+START closes GBA DS; ZL + Y turns the second screen's page or view in games that have one: the
+contextual toggle, on in Settings; as GBA DS 1.6 has them).
 **ZR** is fast-forward, without sound (`ff_mute = 0` in `gba-ds.cfg` plays
 it sped up). The menus also work by touch.
 
