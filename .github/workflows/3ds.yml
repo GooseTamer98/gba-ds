@@ -30,6 +30,8 @@ jobs:
           echo '--- the 40 largest static symbols (size, type, name)'
           $B-nm -S --size-sort -C $E | tail -40 || true
           $B-readelf -lS $E | grep -E '\.(text|rodata|data|bss) ' || true
+          echo '--- crash addresses (CIA crash dump 2026-11-29: pc, lr)'
+          $B-addr2line -f -C -e $E 0x322d48 0x326040 || true
       - name: Keep the build
         uses: actions/upload-artifact@v4
         with:

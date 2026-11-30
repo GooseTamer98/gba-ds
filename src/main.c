@@ -133,6 +133,7 @@ int main(int argc, char** argv) {
 	/* no console on the 3DS: the log goes to the SD card, line by line, so a crash still leaves it */
 	errno = 0;
 	int mkRes = mkdir("sdmc:/gba-ds", 0777), mkErr = errno;
+	if (!envIsHomebrew()) (void) chdir("sdmc:/gba-ds"); /* started as a CIA: no folder of its own to work in (a .3dsx starts in its own) */
 	errno = 0;
 	FILE* logf = freopen("sdmc:/gba-ds/log.txt", "w", stderr);
 	int logErr = errno;

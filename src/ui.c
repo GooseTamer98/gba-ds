@@ -2156,6 +2156,21 @@ void ui_present(void) {
 			bool drawn = sw_render(i);
 			if (drawn) lastRedraws |= 1 << i;
 #ifdef __3DS__
+			{
+				static int frames3, draws3[2];
+				static Uint64 ticks3[2];
+				(void) ticks3;
+				if (drawn) ++draws3[i];
+				if (i == nViews - 1 && ++frames3 == 300) {
+					double ms = 1000.0 / SDL_GetPerformanceFrequency();
+					for (int j = 0; j < nViews; ++j) {
+						fprintf(stderr, "3DS %s screen: redrawn %d of %d frames, %.2f ms per redraw\n", screens[0].view == j ? "top" : "bottom",
+						        ret[j].draws, frames3, ret[j].draws ? ret[j].drawTicks * ms / ret[j].draws : 0.0);
+						ret[j].drawTicks = 0, ret[j].draws = 0, draws3[j] = 0;
+					}
+					frames3 = 0;
+				}
+			}
 			if (drawn && views[i].surf) n3ds_present_surface(i, (const uint32_t*) views[i].surf->pixels, views[i].surf->w, views[i].surf->h, views[i].surf->pitch / 4);
 #else
 			drmlease_present(views[i].surf, drawn);
