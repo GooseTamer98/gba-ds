@@ -2105,3 +2105,15 @@ void emu_set_gyro(Emu* e, int32_t value) {
 void emu_hud_place(const uint8_t how[128], const uint16_t ab[128][2]) {
 	(void) how, (void) ab;
 }
+
+bool emu_rom_file_code(const char* path, char code[5]) {
+	uint8_t h[EMU_HEADER_MAX];
+	return emu_rom_header(path, h, sizeof(h)) && emu_rom_code(h, sizeof(h), code);
+}
+bool emu_state_patch32(Emu* e, void* state, uint32_t addr, uint32_t orig, uint32_t word) {
+	(void) e, (void) state, (void) addr, (void) orig, (void) word;
+	return false; /* (DK's climb copy isn't on the 3DS) */
+}
+void emu_hud_retile(const int* oamIndex, const uint16_t* tile, int n) {
+	(void) oamIndex, (void) tile, (void) n;
+}

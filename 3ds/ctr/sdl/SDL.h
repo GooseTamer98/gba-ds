@@ -209,7 +209,7 @@ typedef struct { Uint8 data[16]; } SDL_JoystickGUID;
 typedef Sint32 SDL_Keycode;
 typedef enum {
 	SDL_SCANCODE_UNKNOWN = 0,
-	SDL_SCANCODE_A = 4, SDL_SCANCODE_Q = 20, SDL_SCANCODE_S = 22, SDL_SCANCODE_X = 27, SDL_SCANCODE_Z = 29,
+	SDL_SCANCODE_A = 4, SDL_SCANCODE_Q = 20, SDL_SCANCODE_W = 26, SDL_SCANCODE_S = 22, SDL_SCANCODE_X = 27, SDL_SCANCODE_Z = 29,
 	SDL_SCANCODE_RETURN = 40, SDL_SCANCODE_ESCAPE = 41, SDL_SCANCODE_BACKSPACE = 42, SDL_SCANCODE_TAB = 43, SDL_SCANCODE_SPACE = 44,
 	SDL_SCANCODE_F1 = 58, SDL_SCANCODE_HOME = 74, SDL_SCANCODE_RIGHT = 79, SDL_SCANCODE_LEFT = 80, SDL_SCANCODE_DOWN = 81, SDL_SCANCODE_UP = 82,
 	SDL_SCANCODE_APPLICATION = 101, SDL_SCANCODE_MENU = 118, SDL_SCANCODE_VOLUMEUP = 128, SDL_SCANCODE_VOLUMEDOWN = 129,
@@ -253,6 +253,10 @@ SDL_Joystick* SDL_JoystickOpen(int index);
 void SDL_JoystickClose(SDL_Joystick* j);
 SDL_Joystick* SDL_JoystickFromInstanceID(SDL_JoystickID id);
 const char* SDL_JoystickName(SDL_Joystick* j);
+const char* SDL_JoystickNameForIndex(int index);
+Uint16 SDL_JoystickGetDeviceVendor(int index);
+Uint16 SDL_JoystickGetDeviceProduct(int index);
+#define SDL_VERSION_ATLEAST(a, b, c) 0
 SDL_JoystickGUID SDL_JoystickGetGUID(SDL_Joystick* j);
 void SDL_JoystickGetGUIDString(SDL_JoystickGUID guid, char* out, int n);
 SDL_JoystickID SDL_JoystickGetDeviceInstanceID(int index);

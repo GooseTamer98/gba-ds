@@ -73,3 +73,13 @@ int pclose(FILE* f) {
 	(void) f;
 	return -1;
 }
+
+/* No network layer or PNG writer in the 3DS build (the cheat download, the Patches menu's
+ * downloads and screenshots need them): they report failure. */
+#include "http.h"
+int http_get(const char* url, const char* userAgent, int timeoutSec, const char* outPath, char** body, size_t* len,
+             char* err, size_t errSize, volatile bool* cancel) {
+	(void) url, (void) userAgent, (void) timeoutSec, (void) outPath, (void) body, (void) len, (void) cancel;
+	if (err && errSize) snprintf(err, errSize, "no network on the 3DS");
+	return -1;
+}

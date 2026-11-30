@@ -1246,6 +1246,19 @@ SDL_Joystick* SDL_JoystickFromInstanceID(SDL_JoystickID id) {
 	return id == 0 ? &theJoystick : NULL;
 }
 
+const char* SDL_JoystickNameForIndex(int index) {
+	(void) index;
+	return "Nintendo 3DS";
+}
+Uint16 SDL_JoystickGetDeviceVendor(int index) {
+	(void) index;
+	return 0;
+}
+Uint16 SDL_JoystickGetDeviceProduct(int index) {
+	(void) index;
+	return 0;
+}
+
 const char* SDL_JoystickName(SDL_Joystick* j) {
 	(void) j;
 	return "Nintendo 3DS";
