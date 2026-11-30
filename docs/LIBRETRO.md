@@ -191,6 +191,8 @@ copies). The core sets them before `emu_open()`:
 |---|---|---|---|---|---|
 | `emu_bios_path` | `gba_bios` (on: the data folder's `bios/gba_bios.bin`) | empty: mGBA's built-in BIOS | a GBA BIOS file's path, or empty | The player's own BIOS, for save states made with one (RetroArch's mGBA core with a BIOS file). | Yes: the frontend's system folder's `gba_bios.bin`, as mGBA's libretro core offers it |
 | `emu_solar_level` | `solar_level` | 6 | 0 (dark) to 10 (full sun) | The sun sensor's reading in Boktai, for every copy alike. | Yes, or the frontend's sensor interface feeding it |
+| `emuRenderWorkers` | `render_workers` (3DS) | 1 | 1 or 2 | armGBA only (the 3DS): how many threads draw the game; libmgba ignores it. | No: not for a libmgba core |
+| `emuHiddenCopy` | none (set by the app) | off | on or off | armGBA only (the 3DS): the game will have a hidden copy, so its recompiler leaves the heap more room. Set before `emu_open()`. | No: not for a libmgba core |
 <!-- /module-globals -->
 
 Not settings, but the core gives them too: the number of screens it shows
