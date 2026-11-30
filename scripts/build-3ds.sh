@@ -110,7 +110,7 @@ echo "3DS step 1: $([ $fail = 0 ] && echo built || echo 'some files failed')"
 appfail=0
 for f in src/main.c src/config.c src/i18n.c src/i18n_data.c src/font.c src/ui.c src/library.c src/mapper.c \
          src/hotkeys.c src/folderpick.c src/game.c src/paths.c src/image.c src/brand_data.c src/bezel.c \
-         src/bezel_logo.c src/cheats.c src/esinteg.c src/textfont.c src/pixfont.c src/fonts_data.c src/ra.c \
+         src/bezel_logo.c src/cheats.c src/chtdl.c src/esinteg.c src/textfont.c src/pixfont.c src/fonts_data.c src/ra.c \
          src/http.c src/sha256.c src/widedl.c src/update.c src/clocks.c src/upscale.c src/upscale_shaders.c; do
 	b=$(basename "$f" .c)
 	if "$CC" -std=gnu11 -O2 -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft -fomit-frame-pointer -fwrapv -mword-relocations -D__3DS__ -D_GNU_SOURCE \
