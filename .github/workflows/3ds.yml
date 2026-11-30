@@ -1,0 +1,39 @@
+# GBA DS for the New Nintendo 3DS (3ds/README.md): the app on armGBA with the 3DS host in 3ds/ctr, built in devkitPro's
+# container (devkitARM with libctru, citro3d, citro2d and zlib). Based on ratherDashing's port (github.com/ratherDashing/gba-ds,
+# branch 3ds-port).
+name: 3DS
+
+on:
+  push:
+    branches: ['claude/wizardly-thompson-xnt0k3']
+    paths: ['3ds/**', 'src/**', 'third_party/**', '.gitmodules', '.github/workflows/3ds.yml']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    container: devkitpro/devkitarm:latest
+    steps:
+      - name: Tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq git make python3 > /dev/null
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+      - name: Build
+        run: |
+          git config --global --add safe.directory "$PWD"
+          git -C third_party/armgba log -1 --format='armGBA %h %s'
+          make -C 3ds/ctr -j2 > make.log 2>&1 || { grep -E 'error|undefined|FAIL|Error' make.log | head -60; tail -30 make.log; exit 1; }
+          tail -5 make.log
+          ls -l 3ds/ctr/*.3dsx
+      - name: Keep the build
+        uses: actions/upload-artifact@v4
+        with:
+          name: gba-ds-3ds
+          path: |
+            3ds/ctr/gba-ds.3dsx
+            3ds/ctr/gba-ds.elf
+          if-no-files-found: error

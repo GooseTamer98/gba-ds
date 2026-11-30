@@ -5,10 +5,15 @@
 #include "android.h"
 #endif
 
+#ifndef GBADS_ARMGBA
 #include <mgba/flags.h>
 #include <mgba/core/core.h>
+#endif
 
 #include <pthread.h>
+#ifdef __3DS__
+#include <SDL.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -44,14 +49,15 @@ static bool stopped(void) {
 }
 
 static void layers(Emu* e, int only) {
-	for (int i = 0; i < NLAYERS; ++i) e->core->enableVideoLayer(e->core, i, only == -2 || i == only);
+	emu_layers(e, only == -2 ? 0x1F : only < 0 ? 0 : 1u << only);
 }
 
 /* several layers at once (bit i: BG i, bit 4: sprites) */
 static void layer_set(Emu* e, unsigned mask) {
-	for (int i = 0; i < NLAYERS; ++i) e->core->enableVideoLayer(e->core, i, (mask >> i) & 1);
+	emu_layers(e, mask);
 }
 
+static bool openFailed; /* the last extraction didn't get as far as running the game */
 /* the profile's sprites to leave out, for the render that follows */
 static void logo_hide(Emu* e, const LogoSpec* L) {
 	int n = 0;
@@ -211,7 +217,7 @@ static bool extract(const char* romPath, const char* gameCode, const char* outPn
 	}
 	for (int k = 0; k < 2 && patchOk && L->patch[k].addr; ++k) {
 		const RomPatch* r = &L->patch[k];
-		for (int i = 0; i < r->len; ++i) e.core->rawWrite8(e.core, r->addr + i, -1, r->bytes[i]);
+		for (int i = 0; i < r->len; ++i) emu_write8(&e, r->addr + i, r->bytes[i]);
 	}
 
 	for (int i = 0; i < 24 && L->steps[i].frames && !stopped(); ++i) {
@@ -238,6 +244,9 @@ static bool extract(const char* romPath, const char* gameCode, const char* outPn
 		return false;
 	}
 	emu_state_save(&e, st);
+	/* (a pixel of the logo's layer the backdrop's colour is still the
+	 * logo's: Sonic Advance 3's white glow on white) */
+	emu_mark_backdrop(&e, true);
 	/* Layer switches only take effect when the display registers are
 	 * written; loading the state after setting them rewrites the registers
 	 * (some titles, e.g. Circle of the Moon JP, never rewrite them). */
@@ -718,6 +727,13 @@ void logo_step(void) {
 
 void logo_request(const char* romPath, const char* gameCode, uint32_t crc, const char* outPng) {
 	if (exists(outPng)) return;
+#ifdef __3DS__
+	{
+		char none[1100];
+		none_path(outPng, none, sizeof(none));
+		if (exists(none)) return;
+	}
+#endif
 	const MapProfile* p = profile_find(gameCode);
 	if (!p || (!p->logo.wait && !p->logo.steps[0].frames)) return;
 	enqueue(romPath, gameCode, crc, outPng);
@@ -742,6 +758,14 @@ void logo_front(const char* gameCode, bool urgent) {
 		queue = mine;
 		pthread_cond_signal(&qcond);
 	}
+	pthread_mutex_unlock(&qlock);
+}
+
+/* A game is being started: the logo being made for another game is given up
+ * (the game needn't wait for it, and can't share the console's memory with it). */
+void logo_drop_other(const char* gameCode) {
+	pthread_mutex_lock(&qlock);
+	if (current[0] && strncmp(current, gameCode, 4)) cancelJob = true;
 	pthread_mutex_unlock(&qlock);
 }
 
