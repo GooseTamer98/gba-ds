@@ -122,6 +122,9 @@ bool emu_rom_code(const uint8_t* h, size_t n, char code[5]);
 bool emu_rom_file_code(const char* path, char code[5]);
 void emu_rom_title(const uint8_t* h, size_t n, char title[17]);
 void emu_close(Emu* e);
+/* The 3DS app: the next emu_open's GBA core draws on a thread of its own (mGBA's "threadedVideo": the scanlines are logged and
+ * drawn beside the game's code, about a quarter of a frame's cost on the ARM11); off again for the hidden copies. */
+void emu_set_threaded_video(bool on);
 void emu_frame(Emu* e, uint32_t keys);
 
 /* Rumble (issue #83): how hard the game is asking its motor to run right now, 0 to 1

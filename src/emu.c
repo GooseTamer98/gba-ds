@@ -529,6 +529,11 @@ void emu_set_gyro(Emu* e, int32_t value) {
 
 static void gb_border_snapshot(Emu* e);
 
+static bool threadedVideoNext;
+void emu_set_threaded_video(bool on) {
+	threadedVideoNext = on;
+}
+
 bool emu_open(Emu* e, const char* romPath, const char* savePath, bool audio) {
 	memset(e, 0, sizeof(*e));
 	mLogSetDefaultLogger(&quietLogger);
@@ -558,6 +563,10 @@ bool emu_open(Emu* e, const char* romPath, const char* savePath, bool audio) {
 	struct mCoreOptions opts = { .useBios = false, .volume = 0x100, .audioBuffers = 1024 };
 	mCoreConfigLoadDefaults(&e->core->config, &opts);
 #ifdef __3DS__
+	if (threadedVideoNext && e->platform == mPLATFORM_GBA) {
+		mCoreConfigSetDefaultIntValue(&e->core->config, "threadedVideo", 1);
+		mCoreConfigSetDefaultIntValue(&e->core->config, "threadedVideo.flushScanline", 0); /* (as mGBA's own 3DS app: no flush at each scanline) */
+	}
 	/* mGBA's own idle-loop detection: a game waiting for the next frame in a loop costs no CPU time (the 3DS's ARM11 is
 	 * the limit here; "remove" is what runs elsewhere: only the loops mGBA knows by game) */
 	mCoreConfigSetDefaultValue(&e->core->config, "idleOptimization", "detect");
