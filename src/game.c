@@ -4954,13 +4954,28 @@ static void draw_toggle_btn(void) {
 	toggle_btn_geom(s, &key, &canvas, &tap);
 	bool ready = toggle_ready();
 	bool pressed = tbDown && ready;
-	cvBuf = tbPx, cvRows = TB_ROWS;
-	memset(tbPx, 0, sizeof(tbPx));
-	cv_key(key, pressed ? KEY_SEL : KEY_PLAIN);
-	cv_icon(icon_toggle, key.x + key.w / 2, key.y + key.h / 2, !ready ? G_DIS : pressed ? G_LIT : ui_key_ink());
-	cvBuf = barPx, cvRows = GBA_H;
+	/* The canvas is made, and put up as a new picture, only when what it shows changed: put up every frame it made the
+	 * second screen's retained view (a software one, as on the 3DS) redraw every frame. */
+	static struct { SDL_Rect key; bool pressed, ready; SDL_Color ink; int nViews, screen; bool valid; } shown;
+	SDL_Color ink = ui_key_ink();
+	bool changed = !shown.valid || memcmp(&shown.key, &key, sizeof(key)) || shown.pressed != pressed || shown.ready != ready ||
+	               memcmp(&shown.ink, &ink, sizeof(ink)) || shown.nViews != nViews || shown.screen != s;
 	for (int v = 0; v < nViews; ++v) {
 		if (tbTex[v] && tbTexRen[v] != views[v].ren) tbTex[v] = NULL;
+		if (!tbTex[v]) changed = true;
+	}
+#ifndef __3DS__
+	changed = true; /* (elsewhere as ever: a GPU that lost its textures gets the picture again every frame) */
+#endif
+	if (changed) {
+		cvBuf = tbPx, cvRows = TB_ROWS;
+		memset(tbPx, 0, sizeof(tbPx));
+		cv_key(key, pressed ? KEY_SEL : KEY_PLAIN);
+		cv_icon(icon_toggle, key.x + key.w / 2, key.y + key.h / 2, !ready ? G_DIS : pressed ? G_LIT : ink);
+		cvBuf = barPx, cvRows = GBA_H;
+		shown.key = key, shown.pressed = pressed, shown.ready = ready, shown.ink = ink, shown.nViews = nViews, shown.screen = s, shown.valid = true;
+	}
+	for (int v = 0; v < nViews; ++v) {
 		if (!tbTex[v]) {
 			tbTex[v] = SDL_CreateTexture(views[v].ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STREAMING, GBA_W, TB_ROWS);
 			tbTexRen[v] = views[v].ren;
@@ -4969,7 +4984,7 @@ static void draw_toggle_btn(void) {
 			SDL_SetTextureScaleMode(tbTex[v], SDL_ScaleModeNearest);
 		}
 		SDL_SetTextureAlphaMod(tbTex[v], ready ? 189 : 112); /* 74% (44% when there's nothing to turn right now) */
-		ui_update_texture_plain(tbTex[v], tbPx, GBA_W * 4);
+		if (changed) ui_update_texture_plain(tbTex[v], tbPx, GBA_W * 4);
 	}
 	SDL_Rect sr = screens[s].rect, clip = { sr.x, sr.y, sr.w, sr.h };
 	ui_clip(s, &clip);
