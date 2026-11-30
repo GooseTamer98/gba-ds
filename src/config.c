@@ -100,6 +100,7 @@ void config_defaults(Config* c) {
 	c->abSwap = true; /* SDL's A is the 3DS's right-hand button (confirm), not the bottom one as on ROCKNIX */
 	c->rewind = false; /* 900 saved states don't fit the 3DS's ~40 MB heap (Settings can turn it on) */
 	c->overlayMode = OVM_OFF; /* the bezel is a full-screen blend every frame: too much for the ARM11 */
+	c->mapInterval = 600; /* the map is captured by a second copy of the game, which slows the first one: every 10 s (a new room still captures at once) */
 	c->frameBuffer = true; /* the next frame emulated on a spare core while this one is drawn (one frame more input delay) */
 	/* HOME belongs to the 3DS's system: the hotkeys use SELECT as their modifier (SELECT + X: the contextual toggle,
 	 * SELECT + Y: the quick menu, SELECT + START: quit); `hotkey_toggle = ...` in gba-ds.cfg moves them */
@@ -561,7 +562,11 @@ static const SettingChoice chLatency[] = { { "32", "32 ms", 32 }, { "64", "64 ms
 static const SettingChoice chPerf[] = { { "system", "Let the System Decide", 0 }, { "max", "Set to Max", 1 } };
 /* Automatic, English, then every catalogue by its own name (i18n_data.h: made from the .po files in assets/i18n) */
 static const SettingChoice chLanguage[] = { { "auto", "Automatic", 0 }, { "en", "English", 0 }, I18N_CHOICES };
-static const SettingChoice chInterval[] = { { "30", "Every 0.5 s", 30 }, { "60", "Every second", 60 }, { "90", "Every 1.5 s", 90 }, { "180", "Every 3 s", 180 } };
+static const SettingChoice chInterval[] = { { "30", "Every 0.5 s", 30 }, { "60", "Every second", 60 }, { "90", "Every 1.5 s", 90 }, { "180", "Every 3 s", 180 },
+#ifdef __3DS__ /* the hidden copy that captures the map takes a core's memory bandwidth from the game: rarely */
+	{ "300", "Every 5 s", 300 }, { "600", "Every 10 s", 600 },
+#endif
+};
 
 static const Setting settingsTable[] = {
 	{ "language", "Language", SF_STR, OFFB(language), ARR(chLanguage), 0, 0, 0, NULL, "Automatic follows the system. Text that isn't translated yet stays in English." },

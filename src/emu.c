@@ -789,6 +789,16 @@ void emu_frame(Emu* e, uint32_t keys) {
 		e->core->runFrame(e->core);
 		if (skip) gba->video.frameskipCounter = 0;
 		clock_gettime(CLOCK_MONOTONIC, &t1);
+		{
+			static double sum[2];
+			static int cnt[2];
+			double ms = (double) (t1.tv_sec - t0.tv_sec) * 1000.0 + (double) (t1.tv_nsec - t0.tv_nsec) / 1e6;
+			sum[skip] += ms, ++cnt[skip];
+			if (cnt[0] + cnt[1] == 600) {
+				fprintf(stderr, "pace: 600 frames: %d drawn at %.1f ms, %d undrawn at %.1f ms\n", cnt[0], cnt[0] ? sum[0] / cnt[0] : 0.0, cnt[1], cnt[1] ? sum[1] / cnt[1] : 0.0);
+				sum[0] = sum[1] = 0, cnt[0] = cnt[1] = 0;
+			}
+		}
 		if (skip) {
 			e->paceSince = 0;
 		} else {
