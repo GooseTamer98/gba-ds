@@ -454,7 +454,9 @@ void snapshot_hiding_sprites_poke(const SpriteRule* hide, int n, const SpriteRul
 	emu_hide_sprites(sec.emu, all, na);
 	emu_state_load(sec.emu, st);
 	if (pokeAt) emu_write16(sec.emu, pokeAt, pokeV);
-	emu_frame(sec.emu, 0);
+	/* (a core whose picture is a frame late (armGBA on the 3DS) runs another for the first one's picture: the state is put back after
+	 * either way) */
+	for (int i = 0, n2 = 1 + emu_frame_lag(sec.emu); i < n2; ++i) emu_frame(sec.emu, 0);
 	memcpy(out, sec.emu->fb, sizeof(raw));
 	emu_hide_sprites(sec.emu, nKept ? kept : NULL, nKept);
 	emu_state_load(sec.emu, st);

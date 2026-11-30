@@ -115,6 +115,48 @@ static void hud_make_backdrop(void) {
 	bool grey = hud.hudProf->hud.backdropGrey;
 	float sc = S_MAX((float) HUD_CW / GBA_W, (float) HUD_CH / h);
 	float ox = (GBA_W - HUD_CW / sc) / 2, oy = (h - HUD_CH / sc) / 2;
+#ifdef __3DS__
+	/* the same scaling in whole numbers, two channels at a time (weights in
+	 * 256ths, dimmed by 82/256): the source rows blended once per output
+	 * row, then across. Floats took the 3DS 76 ms, a hitch as each race
+	 * starts */
+	{
+		static int xs0[HUD_CW], xs1[HUD_CW], xw[HUD_CW];
+		static uint32_t rowv[GBA_W];
+		for (int x = 0; x < HUD_CW; ++x) {
+			float fx = ox + (x + 0.5f) / sc - 0.5f;
+			xs0[x] = S_CLAMP((int) fx, 0, GBA_W - 1), xs1[x] = S_MIN(xs0[x] + 1, GBA_W - 1);
+			xw[x] = (int) (S_CLAMP(fx - xs0[x], 0.0f, 1.0f) * 256);
+		}
+#define LERP2(p, q, w) (((((p) & 0xFF00FFu) * (256u - (w)) + ((q) & 0xFF00FFu) * (w)) >> 8) & 0xFF00FFu) | \
+	(((((p) & 0x00FF00u) * (256u - (w)) + ((q) & 0x00FF00u) * (w)) >> 8) & 0x00FF00u)
+		int lastY0 = -1, lastWy = -1;
+		for (int y = 0; y < HUD_CH; ++y) {
+			float fy = oy + (y + 0.5f) / sc - 0.5f;
+			int y0 = S_CLAMP((int) fy, 0, h - 1), y1 = S_MIN(y0 + 1, h - 1);
+			unsigned wy = (unsigned) (S_CLAMP(fy - y0, 0.0f, 1.0f) * 256);
+			if (y0 != lastY0 || (int) wy != lastWy) {
+				const uint32_t* r0 = &hud.hudGrab[y0 * GBA_W];
+				const uint32_t* r1 = &hud.hudGrab[y1 * GBA_W];
+				for (int x = 0; x < GBA_W; ++x) rowv[x] = LERP2(r0[x], r1[x], wy);
+				lastY0 = y0, lastWy = (int) wy;
+			}
+			uint32_t* o = &hud.hudBack[y * HUD_CW];
+			for (int x = 0; x < HUD_CW; ++x) {
+				uint32_t v = LERP2(rowv[xs0[x]], rowv[xs1[x]], (unsigned) xw[x]);
+				v = ((((v & 0xFF00FFu) * 82) >> 8) & 0xFF00FFu) | ((((v & 0x00FF00u) * 82) >> 8) & 0x00FF00u);
+				if (grey) {
+					unsigned rr = v & 0xFF, g = (v >> 8) & 0xFF, bb = (v >> 16) & 0xFF;
+					unsigned l = (rr * 77 + g * 150 + bb * 29) >> 8;
+					v = l << 16 | l << 8 | l;
+				}
+				o[x] = 0xFF000000u | v;
+			}
+		}
+#undef LERP2
+		return;
+	}
+#endif
 	for (int y = 0; y < HUD_CH; ++y) {
 		float fy = oy + (y + 0.5f) / sc - 0.5f;
 		int y0 = S_CLAMP((int) fy, 0, h - 1), y1 = S_MIN(y0 + 1, h - 1);
