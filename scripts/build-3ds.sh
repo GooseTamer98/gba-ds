@@ -151,8 +151,8 @@ if [ "$appfail" = 0 ]; then
 		3dsxtool "$OUT/gba-ds.elf" "$OUT/gba-ds.3dsx" && echo "3dsx: $(ls -l "$OUT/gba-ds.3dsx")"
 	else
 		echo "link FAIL: $(grep -c 'undefined reference' "$OUT/link.log") undefined references"
-		grep -o "undefined reference to .*" "$OUT/link.log" | sort | uniq -c | sort -rn | head -40
-		grep -v "undefined reference" "$OUT/link.log" | head -10
+		grep -o "undefined reference to .*" "$OUT/link.log" | sort | uniq -c | sort -rn | head -40 || true
+		grep -v "undefined reference" "$OUT/link.log" | head -30 || true
 	fi
 fi
 exit $fail
