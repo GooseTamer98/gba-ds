@@ -1,5 +1,12 @@
 /* One play session: the emulator, the second-screen map, and the pause menu. */
 #include "game.h"
+#ifdef __3DS__
+/* (devkitARM's C library doesn't declare getline; n3ds_compat.c has one) */
+#include <stdio.h>
+#include <sys/types.h>
+ssize_t n3ds_getline(char** lineptr, size_t* n, FILE* stream);
+#define getline n3ds_getline
+#endif
 #include "library.h"
 #include "i18n.h"
 #ifdef __wasi__

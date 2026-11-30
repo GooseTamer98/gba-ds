@@ -6,6 +6,7 @@
 #include <errno.h>
 #include <spawn.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -146,5 +147,31 @@ void n3ds_present_surface(int screen, const uint32_t* src, int sw, int sh, int s
 	}
 	GSPGPU_FlushDataCache(dest, (u32) fw * fh * 4);
 	gfxScreenSwapBuffers(scr, false);
+}
+
+/* getline (POSIX 2008), which devkitARM's C library doesn't declare */
+ssize_t n3ds_getline(char** lineptr, size_t* n, FILE* stream) {
+	if (!lineptr || !n || !stream) return -1;
+	if (!*lineptr || !*n) {
+		*n = 128;
+		char* b = realloc(*lineptr, *n);
+		if (!b) return -1;
+		*lineptr = b;
+	}
+	size_t len = 0;
+	int c;
+	while ((c = fgetc(stream)) != EOF) {
+		if (len + 2 > *n) {
+			size_t cap = *n * 2;
+			char* b = realloc(*lineptr, cap);
+			if (!b) return -1;
+			*lineptr = b, *n = cap;
+		}
+		(*lineptr)[len++] = (char) c;
+		if (c == '\n') break;
+	}
+	if (!len) return -1;
+	(*lineptr)[len] = 0;
+	return (ssize_t) len;
 }
 #endif
