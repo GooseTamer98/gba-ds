@@ -2117,3 +2117,19 @@ bool emu_state_patch32(Emu* e, void* state, uint32_t addr, uint32_t orig, uint32
 void emu_hud_retile(const int* oamIndex, const uint16_t* tile, int n) {
 	(void) oamIndex, (void) tile, (void) n;
 }
+
+/* Not on armGBA (3DS): the Game Boy border (GB games run on mGBA's core only) and widescreen patches
+ * (they hook mGBA's renderers). Off: the game's own picture. */
+bool emu_gb_sgb(const Emu* e) { return (void) e, false; }
+bool emu_gb_sgb_header(const Emu* e) { return (void) e, false; }
+bool emu_gb_border(const Emu* e) { return (void) e, false; }
+const uint32_t* emu_gb_border_px(const Emu* e) { return (void) e, NULL; }
+bool emu_wide_find(const Emu* e, EmuWide* out) { return (void) e, (void) out, false; }
+bool emu_wide_on(Emu* e, const EmuWide* w) { return (void) e, (void) w, false; }
+bool emu_wide_set(Emu* e, const EmuWide* w) { return (void) e, (void) w, false; }
+bool emu_wide_active(void) { return false; }
+int emu_wide_w(void) { return 240; }
+int emu_wide_h(void) { return 160; }
+const uint32_t* emu_wide_compose(const uint32_t* centre) { return centre; }
+bool emu_wide_parse(const uint8_t* rom, size_t size, EmuWide* out) { return (void) rom, (void) size, (void) out, false; }
+bool emu_wide_ratio(int num, int den, EmuWide* out) { return (void) num, (void) den, (void) out, false; }
