@@ -6490,13 +6490,10 @@ static enum GameExit game_run_inner(Config* c, const char* rom, bool fromLibrary
 	patches_setup(rom); /* GEN-9: the patches folder, what's on, and the plan every core opens the ROM with */
 	profile_set_rom(NULL, 0);
 #ifdef __3DS__
-	emu_set_threaded_video(true); /* the picture drawn on a core of its own, beside the game's code */
-	n3ds_thread_role = 2;
+	/* (mGBA's threaded video was tried here, Nov 30, 2026: no gain on the console, so not turned on: emu_set_threaded_video) */
 #endif
 	bool emuOpened = emu_open(&emu, rom, gp.sav, true);
 #ifdef __3DS__
-	emu_set_threaded_video(false);
-	n3ds_thread_role = 0;
 #endif
 	if (!emuOpened) {
 		ui_osd("Couldn't load the game");
