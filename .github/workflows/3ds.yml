@@ -101,3 +101,30 @@ jobs:
           name: armgba-3ds-reference
           path: armgba/platform/3ds/armGBA-3DS.3dsx
           if-no-files-found: error
+  ratherdashing-port:
+    # ratherDashing's GBA DS for the New 3DS on armGBA (github.com/ratherDashing/gba-ds, branch 3ds-port, 3DS 0.0.7-alpha on GBA
+    # DS 1.6.2-dev), built from its repo at a pinned commit with its own Makefile: not this branch's code. A failure here
+    # is only this job's.
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    timeout-minutes: 40
+    container: devkitpro/devkitarm:latest
+    steps:
+      - name: Tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq git make python3 > /dev/null
+      - name: Build GBA DS 3DS (armGBA)
+        run: |
+          git clone -q https://github.com/ratherDashing/gba-ds port
+          cd port
+          git checkout -q 048e72fbb06ae26b2cf351d19935cb40a081dac8
+          git submodule update --init -q third_party/armgba
+          git -C third_party/armgba log -1 --format='armGBA %h %s'
+          make -C 3ds/ctr -j2
+          ls -l 3ds/ctr/*.3dsx
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gba-ds-3ds-armgba
+          path: port/3ds/ctr/gba-ds.3dsx
+          if-no-files-found: error
