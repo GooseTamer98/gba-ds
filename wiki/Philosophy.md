@@ -49,7 +49,7 @@ What this means in practice:
   - one window across the whole screen, made of the game's own window edge and background, where the game split its information into small windows only to leave the battle visible (Advance Wars' unit intel, its text and minimap in one frame). The second screen has no battle to keep clear. It's built from tiles the game draws, never drawn for it;
   - turning through a status screen's pages on a timer (Fire Emblem's three pages, every 5 seconds).
 - **Not allowed:** text in GBA DS's font on the second screen, new icons, panels or frames of GBA DS's own design, redrawn or restyled game art, or a layout so rearranged that it no longer reads as the game's own screen.
-- **The exception that proves the rule:** when the logo is all the second screen shows, it's on dark grey rather than black, and at half strength. That's GBA DS signalling where the screen is and that it's idle, kept to a minimum. Under anything live (a status bar, a HUD) the second screen is black, as the game's own screen would be, with the logo at full strength.
+- **The exception that proves the rule:** when the logo is all the second screen shows, it's on dark grey rather than black, and at half strength. That's GBA DS signalling where the screen is and that it's idle, kept to a minimum. Under anything live (a status bar, a HUD) the second screen is black, as the game's own screen would be, with the logo at full strength. On OLED screens, where that grey glows against the black around it, the **Logo background** setting makes it black; the logo stays at half strength, so the screen still reads as idle.
 
 ## 5. No in-game touch.
 
@@ -90,6 +90,9 @@ What this means in practice:
   - Mega Man Battle Network's status screen and money counter, from two of the PET's screens, in one frame edged with the counter's own orange border;
   - Mega Man Battle Network's maps of the net, which the game doesn't have, drawn from each area's own layout in the game's own tiles, with MegaMan's head marking where he is;
   - Mega Man Battle Network 2's status screen and money, and its maps of the net, as the first game's (the money box's HP line left out, the status below showing it);
+  - Mega Man Battle Network 4's maps of the net, as the first two games', with MegaMan's head marking where he is;
+  - Car Battler Joe's battle radar, the game's own corner radar taken off the game screen and drawn twice as big on the second, under its HP and SP meters;
+  - Car Battler Joe's money box kept above the Player status window on the second screen even while the START menu shows it on the game screen;
   - Baldur's Gate: Dark Alliance's maps, made from the game's own screens by a copy of the game, and the red X from its quick slots marking where you are;
   - Boktai's clock and sunrise and sunset times, three lines of the game's own from its ITEM page, kept on the Map at the top (on both screens when that page is open on the game screen), with the Map's title bar left out;
   - Shin Megami Tensei's and Shin Megami Tensei II's automap taller than the game's window, made from the game's own scrolling and drawn over its own grid, which is continued above and below it to fill the second screen.

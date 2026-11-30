@@ -41,6 +41,12 @@ static void second_reset(void);
 static void second_map_setup(const char* code, bool logoOnly);
 /* the frame is mostly dark (a fade) */
 static bool frame_is_dark(const uint32_t* fb);
+/* a loaded state's block, not yet put back, dropped (second_open) */
+static void second_restore_drop(void);
+/* the climb view's counters (update_climb), started again by second_open */
+static int climbMissing; /* frames in a level with no picture from the copy */
+static int climbBetween; /* frames of black since a level went, with the view still up */
+static bool climbBlackTop;
 
 SecondState sec = { .mapW = GBA_W, .mapH = GBA_H, .mapShownIdx = -1, .fadeLevel = 256, .tgWait = -1 };
 
@@ -173,8 +179,11 @@ static void compose_still(const MapResult* r, int pick, uint32_t* out, unsigned 
 static const uint32_t* second_fade(const uint32_t* px, size_t n, int level) {
 	static uint32_t* fadeBuf;
 	static size_t fadeN;
-	if (n > fadeN) fadeBuf = realloc(fadeBuf, n * 4), fadeN = fadeBuf ? n : 0;
-	if (!fadeBuf) return px;
+	if (n > fadeN) {
+		uint32_t* grown = realloc(fadeBuf, n * 4);
+		if (!grown) return px; /* (the old buffer kept, not lost) */
+		fadeBuf = grown, fadeN = n;
+	}
 	for (size_t i = 0; i < n; ++i) {
 		uint32_t c = px[i];
 		uint32_t r = (c & 0xFF) * (uint32_t) level >> 8, g = ((c >> 8) & 0xFF) * (uint32_t) level >> 8, b = ((c >> 16) & 0xFF) * (uint32_t) level >> 8;
@@ -462,7 +471,7 @@ void snapshot_hiding_sprites_poke(const SpriteRule* hide, int n, const SpriteRul
  *   SNAP the screen copied there (THPS2's goal sheet)
  *   TITL the level name kept above the HUD (Super Mario Advance 2)
  *   CARD the title card taken (Sonic Advance)
- * Put back at the next frame after the load (screen_restore_apply), where
+ * Put back at the next frame after the load (second_frame_start), where
  * the game's code is the same; anything else of the second screen comes
  * back from the loaded game as usual. */
 typedef struct { uint8_t* p; size_t n, cap; } Blob;
@@ -701,6 +710,14 @@ void second_open(const char* rom, const char* code, int screens) {
 	sec.climbProf = NULL;
 	sec.climbOn = false;
 	climb_close();
+	climbMissing = climbBetween = 0, climbBlackTop = false;
+	/* (what the game before left: a toggle turn under way or its other view, the logo held by logoIf, a
+	 * profile's live view, a loaded state's block not yet put back; the first state, if any, comes after) */
+	sec.tgState = TG_IDLE, sec.fadeLevel = 256, sec.tgFrames = 0, sec.fadeUpload = false;
+	sec.viewAlt = sec.viewWait = sec.pressCap = false, sec.tgCapWant = 0, sec.pageOffset = 0;
+	sec.logoForced = false, sec.logoHolding = 0;
+	sec.liveOn = false, sec.capSubject = false;
+	second_restore_drop();
 	if (!sec.cfg->map) return;
 	sec.mc = mapcap_create(rom, code, true);
 	const MapProfile* lp = profile_find(code);
@@ -758,6 +775,10 @@ void second_jump(void) {
 static uint8_t* restoreBlock;
 static size_t restoreN;
 static bool restorePending;
+static void second_restore_drop(void) {
+	free(restoreBlock);
+	restoreBlock = NULL, restoreN = 0, restorePending = false;
+}
 void second_state_loaded(uint8_t* block, size_t n) {
 	trace_loaded(block, n);
 	free(restoreBlock);
@@ -926,33 +947,30 @@ static bool screen_under(const uint32_t* fb, int max) {
  * it on the top one, from the copy (climb.c; DKKS-3). Called after each frame
  * by second_step; the picture goes up through sec.hooks.presentGba. */
 static void update_climb(void) {
-	static int missing; /* frames in a level with no picture from the copy */
-	static int between; /* frames of black since a level went, with the view still up */
-	static bool blackTop;
 	bool on = memprobes_match(sec.climbProf->climb.on, 3, sec.emu);
 	if (on != sec.climbOn) {
 		sec.climbOn = on;
 		climb_reset();
-		missing = between = 0;
+		climbMissing = climbBetween = 0;
 		if (sec.debug) fprintf(stderr, "frame %llu: level %s\n", (unsigned long long) sec.frame, on ? "up" : "gone");
 	}
 	const uint32_t* top = on ? climb_picture() : NULL;
 	if (top) {
 		memcpy(tallTop, top, sizeof(tallTop));
-		missing = between = 0;
-		blackTop = false;
-	} else if (on && (++missing <= 4 || (missing <= 90 && (screen_under(sec.emu->fb, 100) || climb_waiting())))) {
+		climbMissing = climbBetween = 0;
+		climbBlackTop = false;
+	} else if (on && (++climbMissing <= 4 || (climbMissing <= 90 && (screen_under(sec.emu->fb, 100) || climb_waiting())))) {
 		/* (a level starting or a state loaded: the copy has none for a frame or two, longer while the camera
 		 * settles in a room's fade-in; black meanwhile, the view kept) */
-		if (!tallLive || blackTop) memset(tallTop, 0, sizeof(tallTop));
-	} else if (!on && tallLive && ++between <= 120 && screen_under(sec.emu->fb, 6)) {
+		if (!tallLive || climbBlackTop) memset(tallTop, 0, sizeof(tallTop));
+	} else if (!on && tallLive && ++climbBetween <= 120 && screen_under(sec.emu->fb, 6)) {
 		/* (the game is black between two rooms: the view stays, not the layout flipping to the logo and back) */
 		memset(tallTop, 0, sizeof(tallTop));
-		blackTop = true;
+		climbBlackTop = true;
 	} else {
 		if (tallLive) sec.mapShownIdx = -1;
 		tallLive = false;
-		blackTop = false;
+		climbBlackTop = false;
 		return;
 	}
 	memcpy(tallBot, sec.emu->fb, sizeof(tallBot));
@@ -983,8 +1001,9 @@ void second_step(int screens) {
 }
 
 /* The game's logo as a GBA screen would show it, with nothing live to show:
- * centred on dark grey, at half strength (LOGO_IDLE). A Game Boy / Game Boy
- * Color game: plain dark grey, no logo (docs/GAME-BOY.md, GB-3). A scraped
+ * centred on dark grey (black with logo_background, issue #113:
+ * second_idle_back), at half strength (LOGO_IDLE). A Game Boy / Game Boy
+ * Color game: plain dark grey (or black), no logo (docs/GAME-BOY.md, GB-3). A scraped
  * logo at full resolution (GEN-11): the same picture at sub pixels per GBA
  * pixel (GBA_W * sub x GBA_H * sub), to be scaled smoothly to the GBA
  * picture's place. A user's own logo bigger than that: no picture (the app
@@ -992,13 +1011,17 @@ void second_step(int screens) {
  * free. IDLE_NONE: no logo (*sub as it was); IDLE_NOPIC: a logo, *sub set, no
  * picture; IDLE_PIC: the picture. (Was the pixel part of game.c's
  * make_logo_canvas.) */
+uint32_t second_idle_back(void) {
+	return sec.cfg && sec.cfg->logoBlack ? SCREEN_LIVE : SCREEN_GREY;
+}
+
 int second_idle_picture(uint32_t** px, int* w, int* h, int* sub) {
 	*px = NULL;
 	if (emu_is_gb(sec.emu)) {
 		uint32_t* grey = malloc((size_t) GBA_W * GBA_H * 4);
 		*sub = 1;
 		if (!grey) return IDLE_NOPIC;
-		for (int i = 0; i < GBA_W * GBA_H; ++i) grey[i] = SCREEN_GREY;
+		for (int i = 0; i < GBA_W * GBA_H; ++i) grey[i] = second_idle_back();
 		*px = grey, *w = GBA_W, *h = GBA_H;
 		return IDLE_PIC;
 	}
@@ -1012,7 +1035,7 @@ int second_idle_picture(uint32_t** px, int* w, int* h, int* sub) {
 	int cw = GBA_W * s, ch = GBA_H * s;
 	uint32_t* pic = malloc((size_t) cw * ch * 4);
 	if (!pic) return IDLE_NOPIC;
-	for (int i = 0; i < cw * ch; ++i) pic[i] = SCREEN_GREY;
+	for (int i = 0; i < cw * ch; ++i) pic[i] = second_idle_back();
 	logo_draw(pic, cw, ch, s, 0, LOGO_IDLE);
 	*px = pic, *w = cw, *h = ch;
 	return IDLE_PIC;

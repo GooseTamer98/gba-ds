@@ -48,7 +48,8 @@ it lives here:
   release notes in plain words. A cut-off status screen that's written
   down is fine; one left for players to find isn't.
 - **Keep changes small enough to test.** Every change ends with a test
-  build and a short note of what to check on the device; if that note
+  build (for a widescreen patch alone, the patch itself: see Conventions)
+  and a short note of what to check on the device; if that note
   would be long, the change is probably too big for one step.
 
 ## Conventions
@@ -135,6 +136,20 @@ it lives here:
   topic branch or a game branch never replaces the owner's GBA DS install.
   Android test APKs are the artifacts of the workflow runs on `android` /
   `dev` (link the run).
+- **Widescreen and other aspect-ratio patches: send the IPS, not a test
+  build** (the owner's rule, Nov 27, 2026). When the work is a game's patch
+  under `widescreen/` (with its build source in `tools/widepatches/`, rule,
+  case and fixtures) and changes nothing the app is built from (`src/`, the
+  Makefile, `scripts/`, `dist/`, `web/`: check with `git diff --stat
+  <last release> -- src Makefile scripts dist web`), the released app (v1.6.5
+  on) already applies it, so a test build adds nothing: send the `.ips` file
+  itself with its SHA-256 and the note of what to check. Say how to try it:
+  copy it into the game's patches folder (`gba-ds/patches/<the release's
+  No-Intro name>/`) and switch it on in Extras > Patches (the download is
+  only offered for a shape the player's screens match: a 16:9 patch isn't
+  offered on the RG DS Plus's 4:3 screens). If the work does change the app
+  (the marker, the margins' renderers, the Patches menu), it gets a side
+  build as usual.
 - **Final dev build** (the last test zip before a release; the owner asks
   for it once the release's games and changes are all merged): a checklist of
   what to confirm on the device, and a zip that carries the test save states.
@@ -330,9 +345,12 @@ release zip, which replaces the main install.
   write it in normal sentence case. The old pixel font (`ui_text`, capitals
   only) is left for the FPS counter (and the version number where the quick
   bar's pixel font lacks a character); the game list's GitHub link, version
-  number and ROM path strip (GEN-21) use the quick bar's Jost-like pixel font
-  (`pixfont.h`, library.c `pix_draw`).
-- Generated sources: `src/fonts_data.c` (above), `src/brand_data.c` (artwork
+  number and ROM path strip (GEN-21; the path only at 1x, Jost at 2x-4x) use
+  the quick bar's Jost-like pixel font (`pixfont.h`, library.c `pix_draw`).
+- Generated sources: `src/logo_prints.h` (`tools/make_logo_prints.py`: each release's logo print
+  from the logo cases' goldens, which a logo from a ROM GBA DS doesn't know must be like to be
+  kept, GEN-24; re-run it after approving a changed logo golden: the logo case fails until then),
+  `src/fonts_data.c` (above), `src/brand_data.c` (artwork
   only: the logo, button prompts and flags; `tools/make_brand.py` needs the
   Futura Bold Italic and Gamecuben fonts, which aren't in the repo: ask the
   owner for them), `src/logo_masks.c` (`tools/make_logo_masks.py`), `src/upscale_shaders.c`
@@ -707,7 +725,7 @@ release zip, which replaces the main install.
   name_tags are the same); only the game just played is looked at again
   (log: "folders unchanged"). A ROM replaced in place, same name, keeps
   its old entry until the app starts again; `esinteg.c` the
-  EmulationStation integration; `cheats.c` RetroArch .cht files;
+  EmulationStation integration; `cheats.c` RetroArch .cht files; `chtdl.c` the Cheats list's "Download / Refresh cheats from libretro" (GEN-17: GBA DS's list `cheats-index/gba.txt`, made by `tools/make_cheat_index.py` from libretro-database and checked weekly by `.github/workflows/cheat-index.yml`, which opens an issue when it's stale since no workflow can push; files from libretro's master into `cheats/libretro/`, `codes.txt` there by game code (`cheats_own_dir`: on Android cheat_dir's first folder); on Android through Java's HTTP, in the web player through the worker's `web_http_get` (http.c's web build, no threads: the list fetched when a download is asked for); regress.py's `libretro_cheats` cases serve a stand-in);
   `ui.c` SDL windows, input, drawing, the pause-menu text images.
 
 ## Device facts
@@ -804,7 +822,7 @@ release zip, which replaces the main install.
 - **The owner's preferences:** player-facing text in plain sentence case;
   changelog lines and release notes written for players (What's new /
   Fixes / Known issues / Install / upgrade, checksums at the end); a test
-  zip after every change, with a short note of what changed and what to
+  zip after every change (a widescreen patch alone: the `.ips` instead), with a short note of what changed and what to
   check on the device; known limitations said plainly. When a game's
   behaviour changes, the rule in `docs/games/` changes first.
 - **Open by-hand checks** (`tools/regress.py --uncovered`): none open
